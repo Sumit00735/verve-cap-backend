@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { SessionUser } from '../../core/auth/auth.types';
-import { SessionService } from '../../core/auth/session.service';
+import { AppException } from '../../core/errors/app.exception';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { ActivityLogService } from '../activity-log/activity-log.service';
 import type { UpdateProfileInput } from './dto/update-profile.dto';
@@ -9,16 +9,31 @@ import type { UpdateProfileInput } from './dto/update-profile.dto';
 export class ProfileService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly sessions: SessionService,
     private readonly activity: ActivityLogService,
   ) {}
 
-  getProfile(user: SessionUser) {
-    return { user };
+  async getProfile(user: SessionUser) {
+    const row = await this.prisma.user.findUnique({
+      where: { id: user.id },
+      select: {
+        email: true,
+        name: true,
+        company: true,
+        contact: true,
+        status: true,
+        role: true,
+        category: true,
+        subRole: true,
+      },
+    });
+    if (!row) {
+      throw new AppException('not_found', 'Profile not found', 404);
+    }
+    return { user: row };
   }
 
   async updateProfile(user: SessionUser, input: UpdateProfileInput) {
-    const updated = await this.prisma.user.update({
+    await this.prisma.user.update({
       where: { id: user.id },
       data: {
         name: input.name,
@@ -35,6 +50,6 @@ export class ProfileService {
       detail: user.email,
     });
 
-    return { user: this.sessions.toSessionUser(updated) };
+    return this.getProfile(user);
   }
 }

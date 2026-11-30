@@ -2,6 +2,9 @@ import { UserCategory, UserSubRole } from '@prisma/client';
 import { z } from 'zod';
 import { isStrongPassword } from '../password-policy';
 import {
+  indianMobileMessage,
+  indianMobilePattern,
+  normalizeContact,
   sebiRequiredSubRoles,
   subRoleBelongsToCategory,
 } from '../registration-taxonomy';
@@ -9,7 +12,8 @@ import {
 const contactSchema = z
   .string()
   .trim()
-  .regex(/^\d{5,15}$/, 'Enter 5–15 digits only');
+  .transform(normalizeContact)
+  .refine((value) => indianMobilePattern.test(value), indianMobileMessage);
 
 const passwordSchema = z
   .string()

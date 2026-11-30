@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, UserRole, UserStatus } from '@prisma/client';
+import { Prisma, UserCategory, UserRole, UserStatus } from '@prisma/client';
 import { SessionUser } from '../../core/auth/auth.types';
 import { AppException } from '../../core/errors/app.exception';
 import { PrismaService } from '../../core/prisma/prisma.service';
@@ -19,6 +19,7 @@ export class AdminUsersService {
     cursor?: string;
     status?: UserStatus;
     role?: UserRole;
+    category?: UserCategory;
     query?: string;
   }) {
     const where: Prisma.UserWhereInput = {};
@@ -28,36 +29,43 @@ export class AdminUsersService {
     if (params.role) {
       where.role = params.role;
     }
+    if (params.category) {
+      where.category = params.category;
+    }
     if (params.query?.trim()) {
       const q = params.query.trim();
       where.OR = [
         { email: { contains: q, mode: 'insensitive' } },
         { name: { contains: q, mode: 'insensitive' } },
         { company: { contains: q, mode: 'insensitive' } },
+        { contact: { contains: q } },
       ];
     }
 
-    const rows = await this.prisma.user.findMany({
-      where,
-      take: params.limit + 1,
-      orderBy: { createdAt: 'desc' },
-      ...(params.cursor
-        ? { cursor: { id: params.cursor }, skip: 1 }
-        : undefined),
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        company: true,
-        contact: true,
-        status: true,
-        role: true,
-        category: true,
-        subRole: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const [rows, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        take: params.limit + 1,
+        orderBy: { createdAt: 'desc' },
+        ...(params.cursor
+          ? { cursor: { id: params.cursor }, skip: 1 }
+          : undefined),
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          company: true,
+          contact: true,
+          status: true,
+          role: true,
+          category: true,
+          subRole: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+      this.prisma.user.count({ where }),
+    ]);
 
     const hasMore = rows.length > params.limit;
     const items = hasMore ? rows.slice(0, params.limit) : rows;
@@ -69,6 +77,7 @@ export class AdminUsersService {
         updatedAt: item.updatedAt.toISOString(),
       })),
       nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
+      total,
     };
   }
 

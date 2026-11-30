@@ -7,7 +7,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { UserRole, UserStatus } from '@prisma/client';
+import { UserCategory, UserRole, UserStatus } from '@prisma/client';
 import { z } from 'zod';
 import { AdminGuard } from '../../core/auth/admin.guard';
 import { AuthGuard } from '../../core/auth/auth.guard';
@@ -23,6 +23,7 @@ const listSchema = z
     cursor: z.string().uuid().optional(),
     status: z.nativeEnum(UserStatus).optional(),
     role: z.nativeEnum(UserRole).optional(),
+    category: z.nativeEnum(UserCategory).optional(),
     q: z.string().max(120).optional(),
   })
   .strict();
@@ -50,6 +51,7 @@ export class AdminUsersController {
       cursor: parsed.data.cursor,
       status: parsed.data.status,
       role: parsed.data.role,
+      category: parsed.data.category,
       query: parsed.data.q,
     });
   }

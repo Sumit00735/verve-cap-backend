@@ -43,6 +43,17 @@ export function subRoleBelongsToCategory(
   return subRolesByCategory[category].includes(subRole);
 }
 
+export const indianMobilePattern = /^[6-9]\d{9}$/;
+
+export const indianMobileMessage = 'Enter a 10-digit Indian mobile number';
+
 export function normalizeContact(value: string): string {
-  return value.replace(/\D/g, '');
+  let digits = value.replace(/\D/g, '');
+  if (digits.startsWith('91') && digits.length === 12) {
+    digits = digits.slice(2);
+  }
+  if (digits.startsWith('0') && digits.length === 11) {
+    digits = digits.slice(1);
+  }
+  return digits;
 }

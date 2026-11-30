@@ -15,7 +15,7 @@ export class ProfileController {
   constructor(private readonly profile: ProfileService) {}
 
   @Get()
-  get(@CurrentUser() user: SessionUser | undefined) {
+  async get(@CurrentUser() user: SessionUser | undefined) {
     if (!user) {
       throw new AppException('unauthorized', 'Sign in required', 401);
     }

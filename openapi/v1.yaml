@@ -86,6 +86,41 @@ paths:
   /api/v1/admin/users:
     get:
       summary: List users
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: cursor
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [PENDING, ACTIVE, SUSPENDED, DEACTIVATED, REJECTED]
+        - in: query
+          name: role
+          schema:
+            type: string
+            enum: [USER, ADMIN]
+        - in: query
+          name: category
+          schema:
+            type: string
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 120
+      responses:
+        "200":
+          description: Cursor page of users with total matching count
   /api/v1/admin/users/{id}/status:
     patch:
       summary: Update user status
@@ -94,7 +129,7 @@ paths:
       summary: Set user role
   /api/v1/admin/dashboard:
     get:
-      summary: Admin counts
+      summary: Admin counts, 14-day trends, and recent activity
   /api/v1/admin/activity:
     get:
       summary: Activity log
