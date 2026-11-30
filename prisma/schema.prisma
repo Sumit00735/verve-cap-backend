@@ -20,15 +20,34 @@ enum UserRole {
   ADMIN
 }
 
-enum UserProfession {
+enum UserCategory {
+  PRACTICING_PROFESSIONAL
+  ADVISOR_INTERMEDIARY
+  CORPORATE_MANAGEMENT
+  INVESTOR_MARKET
+}
+
+enum UserSubRole {
   CA
   CS
+  PCS
   LAWYER
-  COMPANY_REPRESENTATIVE
+  REGISTERED_VALUER
+  MERCHANT_BANKER
   INVESTMENT_BANKER
-  REVIEWER
-  INVESTOR
-  OTHER
+  MA_CORPORATE_ADVISOR
+  SEBI_RIA
+  DIRECTOR
+  PROMOTER
+  CFO
+  COMPLIANCE_OFFICER
+  MANAGEMENT
+  ANCHOR_INVESTOR
+  RETAIL_INVESTOR
+  HNI
+  INSTITUTIONAL_INVESTOR
+  ANALYST
+  GENERAL_USER
 }
 
 enum EmailLogStatus {
@@ -38,17 +57,25 @@ enum EmailLogStatus {
 }
 
 model User {
-  id           String     @id @default(uuid())
-  email        String     @unique
-  name         String
-  company      String
-  contact      String
-  passwordHash String
-  status       UserStatus @default(PENDING)
-  role         UserRole        @default(USER)
-  profession   UserProfession  @default(OTHER)
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime   @updatedAt
+  id             String        @id @default(uuid())
+  email          String        @unique
+  name           String
+  company        String
+  contact        String        @unique
+  passwordHash   String
+  status         UserStatus    @default(PENDING)
+  role           UserRole      @default(USER)
+  category       UserCategory  @default(INVESTOR_MARKET)
+  subRole        UserSubRole   @default(GENERAL_USER)
+  firmName       String?
+  membershipNo   String?
+  entityName     String?
+  advisoryFocus  String?
+  sebiRegNo      String?
+  cinOrLlpin     String?
+  designation    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   refreshTokens       RefreshToken[]
   passwordResetTokens PasswordResetToken[]

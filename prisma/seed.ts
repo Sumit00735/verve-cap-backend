@@ -42,7 +42,7 @@ async function main(): Promise<void> {
     email: BRAND_ADMIN_EMAIL,
     name: 'Platform Admin',
     company: BRAND_NAME,
-    contact: '+91 00000 00000',
+      contact: '00000000000',
     role: UserRole.ADMIN,
   });
 
@@ -50,7 +50,7 @@ async function main(): Promise<void> {
     email: 'member@dealdesk.local',
     name: 'Sample Member',
     company: BRAND_NAME,
-    contact: '+91 90000 00001',
+      contact: '9000000001',
     role: UserRole.USER,
   });
 }

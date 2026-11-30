@@ -1,8 +1,9 @@
-import { UserStatus } from '@prisma/client';
+import { UserCategory, UserStatus, UserSubRole } from '@prisma/client';
 import { PasswordService } from '../../core/auth/password.service';
 import { AppConfigService } from '../../core/config/config.service';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { RedisService } from '../../core/redis/redis.service';
+import type { SmsPort } from '../../integrations/sms/sms.port';
 import { ActivityLogService } from '../activity-log/activity-log.service';
 import { EmailOutboxService } from '../notifications/email-outbox.service';
 import { AuthRegistrationService } from './auth-registration.service';
@@ -36,6 +37,10 @@ describe('AuthRegistrationService', () => {
     env: { REGISTRATION_VERIFY_TEST_CODE: '123456' },
   } as unknown as AppConfigService;
 
+  const sms: SmsPort = {
+    send: jest.fn().mockResolvedValue(undefined),
+  };
+
   it('returns pending after registration', async () => {
     (prisma.user.create as jest.Mock).mockResolvedValue({
       id: 'u1',
@@ -51,6 +56,7 @@ describe('AuthRegistrationService', () => {
       mail,
       redis,
       config,
+      sms,
     );
     const result = await service.register({
       name: 'Ada',
@@ -58,7 +64,8 @@ describe('AuthRegistrationService', () => {
       contact: '9000000000',
       password: 'LongEnough-Pass1',
       verificationCode: '123456',
-      profession: 'CA',
+      category: UserCategory.INVESTOR_MARKET,
+      subRole: UserSubRole.GENERAL_USER,
     });
 
     expect(result).toEqual({ status: 'pending' });

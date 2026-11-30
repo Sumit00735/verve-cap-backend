@@ -1,0 +1,71 @@
+-- CreateEnum
+CREATE TYPE "UserCategory" AS ENUM (
+  'PRACTICING_PROFESSIONAL',
+  'ADVISOR_INTERMEDIARY',
+  'CORPORATE_MANAGEMENT',
+  'INVESTOR_MARKET'
+);
+
+-- CreateEnum
+CREATE TYPE "UserSubRole" AS ENUM (
+  'CA',
+  'CS',
+  'PCS',
+  'LAWYER',
+  'REGISTERED_VALUER',
+  'MERCHANT_BANKER',
+  'INVESTMENT_BANKER',
+  'MA_CORPORATE_ADVISOR',
+  'SEBI_RIA',
+  'DIRECTOR',
+  'PROMOTER',
+  'CFO',
+  'COMPLIANCE_OFFICER',
+  'MANAGEMENT',
+  'ANCHOR_INVESTOR',
+  'RETAIL_INVESTOR',
+  'HNI',
+  'INSTITUTIONAL_INVESTOR',
+  'ANALYST',
+  'GENERAL_USER'
+);
+
+-- AlterTable
+ALTER TABLE "User"
+  ADD COLUMN "category" "UserCategory" NOT NULL DEFAULT 'INVESTOR_MARKET',
+  ADD COLUMN "subRole" "UserSubRole" NOT NULL DEFAULT 'GENERAL_USER',
+  ADD COLUMN "firmName" TEXT,
+  ADD COLUMN "membershipNo" TEXT,
+  ADD COLUMN "entityName" TEXT,
+  ADD COLUMN "advisoryFocus" TEXT,
+  ADD COLUMN "sebiRegNo" TEXT,
+  ADD COLUMN "cinOrLlpin" TEXT,
+  ADD COLUMN "designation" TEXT;
+
+UPDATE "User" SET
+  "category" = CASE "profession"::text
+    WHEN 'CA' THEN 'PRACTICING_PROFESSIONAL'::"UserCategory"
+    WHEN 'CS' THEN 'PRACTICING_PROFESSIONAL'::"UserCategory"
+    WHEN 'LAWYER' THEN 'PRACTICING_PROFESSIONAL'::"UserCategory"
+    WHEN 'COMPANY_REPRESENTATIVE' THEN 'CORPORATE_MANAGEMENT'::"UserCategory"
+    WHEN 'INVESTMENT_BANKER' THEN 'ADVISOR_INTERMEDIARY'::"UserCategory"
+    WHEN 'INVESTOR' THEN 'INVESTOR_MARKET'::"UserCategory"
+    ELSE 'INVESTOR_MARKET'::"UserCategory"
+  END,
+  "subRole" = CASE "profession"::text
+    WHEN 'CA' THEN 'CA'::"UserSubRole"
+    WHEN 'CS' THEN 'CS'::"UserSubRole"
+    WHEN 'LAWYER' THEN 'LAWYER'::"UserSubRole"
+    WHEN 'COMPANY_REPRESENTATIVE' THEN 'MANAGEMENT'::"UserSubRole"
+    WHEN 'INVESTMENT_BANKER' THEN 'INVESTMENT_BANKER'::"UserSubRole"
+    WHEN 'INVESTOR' THEN 'RETAIL_INVESTOR'::"UserSubRole"
+    ELSE 'GENERAL_USER'::"UserSubRole"
+  END;
+
+ALTER TABLE "User" DROP COLUMN "profession";
+
+DROP TYPE "UserProfession";
+
+UPDATE "User" SET "contact" = regexp_replace("contact", '[^0-9]', '', 'g');
+
+CREATE UNIQUE INDEX "User_contact_key" ON "User"("contact");

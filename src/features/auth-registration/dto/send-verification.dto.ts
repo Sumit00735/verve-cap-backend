@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const sendVerificationSchema = z
   .object({
-    email: z.string().trim().toLowerCase().email().max(254),
+    contact: z.string().trim().regex(/^\d{5,15}$/, 'Enter 5–15 digits only'),
   })
   .strict();
 

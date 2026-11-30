@@ -15,7 +15,7 @@ export class AuthRegistrationController {
   async sendVerificationCode(@Body() body: unknown) {
     const parsed = sendVerificationSchema.safeParse(body);
     if (!parsed.success) {
-      throw new AppException('bad_request', 'Invalid email', 400);
+      throw new AppException('bad_request', 'Invalid mobile number', 400);
     }
     return this.registration.sendVerification(parsed.data);
   }
