@@ -64,6 +64,41 @@ export class SessionService {
     this.setCookies(reply, accessToken, refreshToken);
   }
 
+  async resolveFamilyId(request: FastifyRequest): Promise<string | null> {
+    const raw = this.readRefreshCookie(request);
+    if (!raw) {
+      return null;
+    }
+    const stored = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: hashToken(raw) },
+    });
+    if (!stored || stored.revokedAt || stored.expiresAt < new Date()) {
+      return null;
+    }
+    return stored.familyId;
+  }
+
+  async revokeOtherFamilies(
+    userId: string,
+    keepFamilyId: string,
+  ): Promise<void> {
+    await this.prisma.refreshToken.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+        familyId: { not: keepFamilyId },
+      },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  async revokeAllSessions(userId: string): Promise<void> {
+    await this.prisma.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
   async endSession(
     request: FastifyRequest,
     reply: FastifyReply,
