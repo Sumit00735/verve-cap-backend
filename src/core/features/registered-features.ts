@@ -47,4 +47,9 @@ export const registeredFeatures = [
     dependsOn: ['roles-access'],
     permissions: [],
   }),
+  defineFeature({
+    key: 'user-dashboard',
+    dependsOn: ['companies'],
+    permissions: [],
+  }),
 ];

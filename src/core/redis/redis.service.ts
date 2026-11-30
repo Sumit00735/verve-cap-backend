@@ -65,6 +65,26 @@ export class RedisService implements OnModuleDestroy {
     await this.client.del(key);
   }
 
+  async incrWithExpiry(key: string, ttlSeconds: number): Promise<number> {
+    if (this.client.status === 'wait') {
+      await this.client.connect();
+    }
+    const count = await this.client.incr(key);
+    if (count === 1) {
+      await this.client.expire(key, ttlSeconds);
+    }
+    return count;
+  }
+
+  async getCounter(key: string): Promise<number> {
+    const raw = await this.get(key);
+    if (!raw) {
+      return 0;
+    }
+    const value = Number.parseInt(raw, 10);
+    return Number.isFinite(value) ? value : 0;
+  }
+
   async popMailJob(): Promise<string | null> {
     try {
       if (this.client.status === 'wait') {

@@ -28,6 +28,34 @@ export async function configureNestApp(
     done();
   });
 
+  const allowedOrigin = config.env.APP_ORIGIN;
+  const unsafeMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+  fastify.addHook('preHandler', (request, reply, done) => {
+    if (!unsafeMethods.has(request.method)) {
+      done();
+      return;
+    }
+    const path = request.url.split('?')[0] ?? request.url;
+    if (path === '/health' || path === '/ready') {
+      done();
+      return;
+    }
+
+    const origin = request.headers.origin;
+    if (origin && origin !== allowedOrigin) {
+      void reply.status(403).send({
+        error: {
+          code: 'forbidden_origin',
+          message: 'Origin not allowed',
+          requestId: (request as { requestId?: string }).requestId,
+        },
+      });
+      return;
+    }
+    done();
+  });
+
   await app.register(helmet, {
     contentSecurityPolicy: config.isProduction ? undefined : false,
   });

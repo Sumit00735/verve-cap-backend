@@ -24,13 +24,15 @@ export class AuthSessionsController {
   @Post('login')
   async login(
     @Body() body: unknown,
+    @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
       throw new AppException('bad_request', 'Invalid login', 400);
     }
-    return this.auth.login(parsed.data, reply);
+    const clientIp = request.ip ?? 'unknown';
+    return this.auth.login(parsed.data, reply, clientIp);
   }
 
   @Post('logout')

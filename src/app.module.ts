@@ -6,6 +6,7 @@ import { FeatureRegistryModule } from './core/features/feature-registry.module';
 import { HealthModule } from './core/health/health.module';
 import { PrismaModule } from './core/prisma/prisma.module';
 import { RedisModule } from './core/redis/redis.module';
+import { SecurityModule } from './core/security/security.module';
 import { ActivityLogModule } from './features/activity-log/activity-log.module';
 import { AdminDashboardModule } from './features/admin-dashboard/admin-dashboard.module';
 import { AdminUsersModule } from './features/admin-users/admin-users.module';
@@ -16,6 +17,7 @@ import { CompaniesModule } from './features/companies/companies.module';
 import { ProfileModule } from './features/profile/profile.module';
 import { RolesAccessModule } from './features/roles-access/roles-access.module';
 import { PasswordResetModule } from './features/password-reset/password-reset.module';
+import { UserDashboardModule } from './features/user-dashboard/user-dashboard.module';
 
 @Module({
   imports: [
@@ -36,6 +38,7 @@ import { PasswordResetModule } from './features/password-reset/password-reset.mo
     }),
     PrismaModule,
     RedisModule,
+    SecurityModule,
     HealthModule,
     ActivityLogModule,
     AuthRegistrationModule,
@@ -47,6 +50,7 @@ import { PasswordResetModule } from './features/password-reset/password-reset.mo
     RolesAccessModule,
     ProfileModule,
     CompaniesModule,
+    UserDashboardModule,
   ],
 })
 export class AppModule {}

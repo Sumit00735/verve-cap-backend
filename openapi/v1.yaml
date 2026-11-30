@@ -68,6 +68,12 @@ paths:
       summary: Get company
     patch:
       summary: Update company
+  /api/v1/app/dashboard:
+    get:
+      summary: User app overview
+      responses:
+        '200':
+          description: Company counts and recent records
   /api/v1/auth/forgot-password:
     post:
       summary: Request password reset
