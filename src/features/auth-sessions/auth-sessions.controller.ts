@@ -9,8 +9,6 @@ import {
 } from '@nestjs/common';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthGuard } from '../../core/auth/auth.guard';
-import { CurrentUser } from '../../core/auth/current-user.decorator';
-import type { SessionUser } from '../../core/auth/auth.types';
 import { Feature } from '../../core/features/feature.decorator';
 import { AppException } from '../../core/errors/app.exception';
 import { AuthSessionsService } from './auth-sessions.service';
@@ -53,10 +51,20 @@ export class AuthSessionsController {
 
   @Get('me')
   @UseGuards(AuthGuard)
-  async me(@CurrentUser() user: SessionUser | undefined) {
-    if (!user) {
+  async me(@Req() request: FastifyRequest) {
+    const result = await this.auth.me(request);
+    if (!result) {
       throw new AppException('unauthorized', 'Sign in required', 401);
     }
-    return { user };
+    return result;
+  }
+
+  @Post('stop-impersonation')
+  @UseGuards(AuthGuard)
+  async stopImpersonation(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return this.auth.stopImpersonation(request, reply);
   }
 }

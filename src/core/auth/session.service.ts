@@ -10,6 +10,7 @@ import { hashToken, randomToken } from './token-hash';
 
 const ACCESS_COOKIE = 'vc_at';
 const REFRESH_COOKIE = 'vc_rt';
+const IMPERSONATION_BACKUP_COOKIE = 'vc_imp_rt';
 
 @Injectable()
 export class SessionService {
@@ -60,7 +61,12 @@ export class SessionService {
       stored.userId,
       stored.familyId,
     );
-    const accessToken = this.signAccessToken(stored.user, stored.familyId);
+    const impersonatorId = this.readImpersonatorIdFromAccess(request);
+    const accessToken = this.signAccessToken(
+      stored.user,
+      stored.familyId,
+      impersonatorId,
+    );
     this.setCookies(reply, accessToken, refreshToken);
   }
 
@@ -114,6 +120,112 @@ export class SessionService {
       }
     }
     this.clearCookies(reply);
+    this.clearImpersonationBackup(reply);
+  }
+
+  async startImpersonation(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    target: User,
+    impersonatorId: string,
+  ): Promise<void> {
+    if (this.readImpersonatorIdFromAccess(request)) {
+      throw new AppException(
+        'bad_request',
+        'Stop impersonation before switching users',
+        400,
+      );
+    }
+
+    const adminRefresh = this.readRefreshCookie(request);
+    if (!adminRefresh) {
+      throw new AppException('unauthorized', 'Sign in required', 401);
+    }
+
+    const adminStored = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: hashToken(adminRefresh) },
+      include: { user: true },
+    });
+    if (
+      !adminStored ||
+      adminStored.revokedAt ||
+      adminStored.expiresAt < new Date() ||
+      adminStored.userId !== impersonatorId ||
+      adminStored.user.role !== UserRole.ADMIN
+    ) {
+      throw new AppException('unauthorized', 'Sign in required', 401);
+    }
+
+    this.setImpersonationBackupCookie(reply, adminRefresh);
+
+    const familyId = randomToken(16);
+    const refreshToken = await this.createRefreshToken(target.id, familyId);
+    const accessToken = this.signAccessToken(
+      target,
+      familyId,
+      impersonatorId,
+    );
+    this.setCookies(reply, accessToken, refreshToken);
+  }
+
+  async stopImpersonation(
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<User> {
+    const impersonatorId = this.readImpersonatorIdFromAccess(request);
+    if (!impersonatorId) {
+      throw new AppException('bad_request', 'Not impersonating', 400);
+    }
+
+    const impersonatedRefresh = this.readRefreshCookie(request);
+    if (impersonatedRefresh) {
+      const impersonatedStored = await this.prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(impersonatedRefresh) },
+      });
+      if (impersonatedStored) {
+        await this.revokeFamily(impersonatedStored.familyId);
+      }
+    }
+
+    const backupRefresh = this.readImpersonationBackup(request);
+    if (!backupRefresh) {
+      this.clearCookies(reply);
+      throw new AppException('unauthorized', 'Sign in required', 401);
+    }
+
+    const adminStored = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: hashToken(backupRefresh) },
+      include: { user: true },
+    });
+    if (
+      !adminStored ||
+      adminStored.revokedAt ||
+      adminStored.expiresAt < new Date() ||
+      adminStored.userId !== impersonatorId ||
+      adminStored.user.role !== UserRole.ADMIN
+    ) {
+      this.clearCookies(reply);
+      this.clearImpersonationBackup(reply);
+      throw new AppException('unauthorized', 'Sign in required', 401);
+    }
+
+    await this.prisma.refreshToken.update({
+      where: { id: adminStored.id },
+      data: { revokedAt: new Date() },
+    });
+
+    const refreshToken = await this.createRefreshToken(
+      adminStored.userId,
+      adminStored.familyId,
+    );
+    const accessToken = this.signAccessToken(
+      adminStored.user,
+      adminStored.familyId,
+    );
+    this.setCookies(reply, accessToken, refreshToken);
+    this.clearImpersonationBackup(reply);
+
+    return adminStored.user;
   }
 
   async resolveUser(request: FastifyRequest): Promise<SessionUser | null> {
@@ -140,10 +252,11 @@ export class SessionService {
       return null;
     }
 
-    return this.toSessionUser(user);
+    const impersonatorId = this.readImpersonatorIdFromAccess(request);
+    return this.toSessionUser(user, impersonatorId);
   }
 
-  toSessionUser(user: User): SessionUser {
+  toSessionUser(user: User, impersonatorId?: string): SessionUser {
     return {
       id: user.id,
       email: user.email,
@@ -152,16 +265,43 @@ export class SessionService {
       contact: user.contact,
       status: user.status,
       role: user.role,
+      ...(impersonatorId ? { impersonatorId } : {}),
     };
   }
 
-  private signAccessToken(user: User, familyId: string): string {
+  private signAccessToken(
+    user: User,
+    familyId: string,
+    impersonatorId?: string,
+  ): string {
     const expiresMinutes = this.config.env.ACCESS_TOKEN_MINUTES;
-    return jwt.sign(
-      { role: user.role, status: user.status, familyId },
-      this.secret,
-      { subject: user.id, expiresIn: `${expiresMinutes}m` },
-    );
+    const payload: Record<string, string> = {
+      role: user.role,
+      status: user.status,
+      familyId,
+    };
+    if (impersonatorId) {
+      payload.imp = impersonatorId;
+    }
+    return jwt.sign(payload, this.secret, {
+      subject: user.id,
+      expiresIn: `${expiresMinutes}m`,
+    });
+  }
+
+  private readImpersonatorIdFromAccess(
+    request: FastifyRequest,
+  ): string | undefined {
+    const access = request.cookies?.[ACCESS_COOKIE];
+    if (!access) {
+      return undefined;
+    }
+    try {
+      const payload = jwt.verify(access, this.secret) as jwt.JwtPayload;
+      return typeof payload.imp === 'string' ? payload.imp : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   private async createRefreshToken(
@@ -222,6 +362,39 @@ export class SessionService {
     const sameSite = secure ? 'strict' : 'lax';
     void reply.clearCookie(ACCESS_COOKIE, { path: '/', secure, sameSite });
     void reply.clearCookie(REFRESH_COOKIE, { path: '/', secure, sameSite });
+  }
+
+  private setImpersonationBackupCookie(
+    reply: FastifyReply,
+    refreshToken: string,
+  ): void {
+    const secure = this.config.env.COOKIE_SECURE;
+    const sameSite = secure ? 'strict' : 'lax';
+    const refreshSeconds = this.config.env.REFRESH_TOKEN_DAYS * 86400;
+    void reply.setCookie(IMPERSONATION_BACKUP_COOKIE, refreshToken, {
+      httpOnly: true,
+      secure,
+      sameSite,
+      path: '/',
+      maxAge: refreshSeconds,
+    });
+  }
+
+  private clearImpersonationBackup(reply: FastifyReply): void {
+    const secure = this.config.env.COOKIE_SECURE;
+    const sameSite = secure ? 'strict' : 'lax';
+    void reply.clearCookie(IMPERSONATION_BACKUP_COOKIE, {
+      path: '/',
+      secure,
+      sameSite,
+    });
+  }
+
+  private readImpersonationBackup(
+    request: FastifyRequest,
+  ): string | undefined {
+    const value = request.cookies?.[IMPERSONATION_BACKUP_COOKIE];
+    return typeof value === 'string' ? value : undefined;
   }
 
   private readRefreshCookie(request: FastifyRequest): string | undefined {

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, UserCategory, UserRole, UserStatus } from '@prisma/client';
+import { Prisma, UserCategory, UserRole, UserStatus, UserSubRole } from '@prisma/client';
+import { FastifyReply, FastifyRequest } from 'fastify';
 import { SessionUser } from '../../core/auth/auth.types';
+import { SessionService } from '../../core/auth/session.service';
 import { AppException } from '../../core/errors/app.exception';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { ActivityLogService } from '../activity-log/activity-log.service';
@@ -10,6 +12,7 @@ import { EmailOutboxService } from '../notifications/email-outbox.service';
 export class AdminUsersService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly sessions: SessionService,
     private readonly activity: ActivityLogService,
     private readonly mail: EmailOutboxService,
   ) {}
@@ -20,6 +23,7 @@ export class AdminUsersService {
     status?: UserStatus;
     role?: UserRole;
     category?: UserCategory;
+    subRole?: UserSubRole;
     query?: string;
   }) {
     const where: Prisma.UserWhereInput = {};
@@ -31,6 +35,9 @@ export class AdminUsersService {
     }
     if (params.category) {
       where.category = params.category;
+    }
+    if (params.subRole) {
+      where.subRole = params.subRole;
     }
     if (params.query?.trim()) {
       const q = params.query.trim();
@@ -202,5 +209,57 @@ export class AdminUsersService {
     });
 
     return { id: updated.id, role: updated.role };
+  }
+
+  async impersonate(
+    actor: SessionUser,
+    userId: string,
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<{ user: ReturnType<SessionService['toSessionUser']> }> {
+    if (actor.impersonatorId) {
+      throw new AppException(
+        'bad_request',
+        'Stop impersonation before switching users',
+        400,
+      );
+    }
+
+    if (actor.id === userId) {
+      throw new AppException('bad_request', 'Cannot impersonate yourself', 400);
+    }
+
+    const target = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!target) {
+      throw new AppException('not_found', 'Not found', 404);
+    }
+
+    if (target.role === UserRole.ADMIN) {
+      throw new AppException(
+        'bad_request',
+        'Admin accounts cannot be impersonated',
+        400,
+      );
+    }
+
+    await this.sessions.startImpersonation(
+      request,
+      reply,
+      target,
+      actor.id,
+    );
+
+    await this.activity.record({
+      actorId: actor.id,
+      action: 'user.impersonation_started',
+      targetType: 'user',
+      targetId: target.id,
+      detail: target.email,
+    });
+
+    const impersonatorId = actor.id;
+    return {
+      user: this.sessions.toSessionUser(target, impersonatorId),
+    };
   }
 }

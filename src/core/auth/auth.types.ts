@@ -8,6 +8,7 @@ export type SessionUser = {
   contact: string;
   status: UserStatus;
   role: UserRole;
+  impersonatorId?: string;
 };
 
 export type AccessClaims = {
@@ -15,4 +16,11 @@ export type AccessClaims = {
   role: UserRole;
   status: UserStatus;
   familyId: string;
+  impersonatorId?: string;
+};
+
+export type ImpersonationContext = {
+  adminId: string;
+  adminName: string;
+  adminEmail: string;
 };

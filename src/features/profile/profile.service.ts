@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { SessionUser } from '../../core/auth/auth.types';
 import { AppException } from '../../core/errors/app.exception';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { ActivityLogService } from '../activity-log/activity-log.service';
+import {
+  indianMobilePattern,
+  normalizeContact,
+} from '../auth-registration/registration-taxonomy';
 import type { UpdateProfileInput } from './dto/update-profile.dto';
 
 @Injectable()
@@ -33,14 +38,42 @@ export class ProfileService {
   }
 
   async updateProfile(user: SessionUser, input: UpdateProfileInput) {
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        name: input.name,
-        company: input.company,
-        contact: input.contact,
-      },
-    });
+    const contact = normalizeContact(input.contact);
+    if (!indianMobilePattern.test(contact)) {
+      throw new AppException(
+        'bad_request',
+        'Enter a 10-digit Indian mobile number',
+        400,
+      );
+    }
+
+    try {
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          name: input.name,
+          company: input.company,
+          contact,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const target = Array.isArray(error.meta?.target)
+          ? error.meta.target.join(',')
+          : String(error.meta?.target ?? '');
+        if (target.includes('contact')) {
+          throw new AppException(
+            'duplicate_contact',
+            'That mobile number is already registered',
+            409,
+          );
+        }
+      }
+      throw error;
+    }
 
     await this.activity.record({
       actorId: user.id,

@@ -31,6 +31,17 @@ export class AuthRegistrationService {
 
   async sendVerification(input: SendVerificationInput): Promise<{ sent: true }> {
     const contact = normalizeContact(input.contact);
+    const taken = await this.prisma.user.findUnique({
+      where: { contact },
+      select: { id: true },
+    });
+    if (taken) {
+      throw new AppException(
+        'duplicate_contact',
+        'That mobile number is already registered',
+        409,
+      );
+    }
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     await this.redis.setWithExpiry(codeKey(contact), code, CODE_TTL_SECONDS);
     await this.sms.send({

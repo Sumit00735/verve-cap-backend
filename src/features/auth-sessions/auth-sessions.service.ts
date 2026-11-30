@@ -8,6 +8,7 @@ import { SessionService } from '../../core/auth/session.service';
 import { AppException } from '../../core/errors/app.exception';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { LoginRateLimitService } from '../../core/security/login-rate-limit.service';
+import { ActivityLogService } from '../activity-log/activity-log.service';
 import type { LoginDto } from './dto/login.dto';
 
 @Injectable()
@@ -17,6 +18,7 @@ export class AuthSessionsService {
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
     private readonly loginRateLimit: LoginRateLimitService,
+    private readonly activity: ActivityLogService,
   ) {}
 
   async login(
@@ -76,7 +78,55 @@ export class AuthSessionsService {
     return { ok: true };
   }
 
-  me(request: FastifyRequest) {
-    return this.sessions.resolveUser(request);
+  async me(request: FastifyRequest) {
+    const user = await this.sessions.resolveUser(request);
+    if (!user) {
+      return null;
+    }
+
+    let impersonation: {
+      adminId: string;
+      adminName: string;
+      adminEmail: string;
+    } | null = null;
+
+    if (user.impersonatorId) {
+      const admin = await this.prisma.user.findUnique({
+        where: { id: user.impersonatorId },
+        select: { id: true, name: true, email: true },
+      });
+      if (admin) {
+        impersonation = {
+          adminId: admin.id,
+          adminName: admin.name,
+          adminEmail: admin.email,
+        };
+      }
+    }
+
+    const { impersonatorId: _omit, ...publicUser } = user;
+    return { user: publicUser, impersonation };
+  }
+
+  async stopImpersonation(
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<{
+    user: ReturnType<SessionService['toSessionUser']>;
+    impersonation: null;
+  }> {
+    const impersonatorId = await this.sessions.stopImpersonation(request, reply);
+
+    await this.activity.record({
+      actorId: impersonatorId.id,
+      action: 'user.impersonation_stopped',
+      targetType: 'user',
+      detail: 'restored admin session',
+    });
+
+    return {
+      user: this.sessions.toSessionUser(impersonatorId),
+      impersonation: null,
+    };
   }
 }

@@ -4,10 +4,14 @@ import {
   Get,
   Param,
   Patch,
+  Post,
   Query,
+  Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
-import { UserCategory, UserRole, UserStatus } from '@prisma/client';
+import { FastifyReply, FastifyRequest } from 'fastify';
+import { UserCategory, UserRole, UserStatus, UserSubRole } from '@prisma/client';
 import { z } from 'zod';
 import { AdminGuard } from '../../core/auth/admin.guard';
 import { AuthGuard } from '../../core/auth/auth.guard';
@@ -24,6 +28,7 @@ const listSchema = z
     status: z.nativeEnum(UserStatus).optional(),
     role: z.nativeEnum(UserRole).optional(),
     category: z.nativeEnum(UserCategory).optional(),
+    subRole: z.nativeEnum(UserSubRole).optional(),
     q: z.string().max(120).optional(),
   })
   .strict();
@@ -52,6 +57,7 @@ export class AdminUsersController {
       status: parsed.data.status,
       role: parsed.data.role,
       category: parsed.data.category,
+      subRole: parsed.data.subRole,
       query: parsed.data.q,
     });
   }
@@ -70,5 +76,18 @@ export class AdminUsersController {
       throw new AppException('bad_request', 'Invalid status', 400);
     }
     return this.users.updateStatus(actor, userId, parsed.data.status);
+  }
+
+  @Post(':id/impersonate')
+  async impersonate(
+    @CurrentUser() actor: SessionUser | undefined,
+    @Param('id') userId: string,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    if (!actor) {
+      throw new AppException('unauthorized', 'Sign in required', 401);
+    }
+    return this.users.impersonate(actor, userId, request, reply);
   }
 }
