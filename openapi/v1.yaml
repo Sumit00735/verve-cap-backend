@@ -64,6 +64,9 @@ paths:
   /api/v1/companies:
     get:
       summary: List or search companies
+      responses:
+        "200":
+          description: Cursor page with items, nextCursor, and total
     post:
       summary: Create company record
   /api/v1/companies/{id}:
@@ -143,7 +146,13 @@ paths:
   /api/v1/admin/activity:
     get:
       summary: Activity log
+      responses:
+        "200":
+          description: Cursor page with items, nextCursor, and total
   /api/v1/admin/emails:
     get:
       summary: Email delivery log
+      responses:
+        "200":
+          description: Cursor page with items, nextCursor, and total
 components: {}

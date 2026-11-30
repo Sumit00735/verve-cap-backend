@@ -39,23 +39,27 @@ export class ActivityLogService {
       actor: { id: string; email: string; name: string } | null;
     }[];
     nextCursor: string | null;
+    total: number;
   }> {
     const where: Prisma.ActivityLogWhereInput = {};
     if (params.action) {
       where.action = params.action;
     }
 
-    const rows = await this.prisma.activityLog.findMany({
-      where,
-      take: params.limit + 1,
-      orderBy: { createdAt: 'desc' },
-      ...(params.cursor
-        ? { cursor: { id: params.cursor }, skip: 1 }
-        : undefined),
-      include: {
-        actor: { select: { id: true, email: true, name: true } },
-      },
-    });
+    const [rows, total] = await Promise.all([
+      this.prisma.activityLog.findMany({
+        where,
+        take: params.limit + 1,
+        orderBy: { createdAt: 'desc' },
+        ...(params.cursor
+          ? { cursor: { id: params.cursor }, skip: 1 }
+          : undefined),
+        include: {
+          actor: { select: { id: true, email: true, name: true } },
+        },
+      }),
+      this.prisma.activityLog.count({ where }),
+    ]);
 
     const hasMore = rows.length > params.limit;
     const items = hasMore ? rows.slice(0, params.limit) : rows;
@@ -63,6 +67,7 @@ export class ActivityLogService {
     return {
       items,
       nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
+      total,
     };
   }
 }

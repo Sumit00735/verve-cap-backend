@@ -28,18 +28,21 @@ export class CompaniesService {
   async list(params: { limit: number; cursor?: string; query?: string }) {
     const q = params.query?.trim();
     if (q) {
-      return this.search(q, params.limit);
+      return this.search(q, params.limit, params.cursor);
     }
 
-    const rows = await this.prisma.company.findMany({
-      take: params.limit + 1,
-      orderBy: { createdAt: 'desc' },
-      ...(params.cursor
-        ? { cursor: { id: params.cursor }, skip: 1 }
-        : undefined),
-    });
+    const [rows, total] = await Promise.all([
+      this.prisma.company.findMany({
+        take: params.limit + 1,
+        orderBy: { createdAt: 'desc' },
+        ...(params.cursor
+          ? { cursor: { id: params.cursor }, skip: 1 }
+          : undefined),
+      }),
+      this.prisma.company.count(),
+    ]);
 
-    return this.paginate(rows, params.limit);
+    return { ...this.paginate(rows, params.limit), total };
   }
 
   async getById(id: string) {
@@ -174,37 +177,64 @@ export class CompaniesService {
     }
   }
 
-  private async search(query: string, limit: number) {
+  private async search(query: string, limit: number, cursor?: string) {
+    const offset = cursor ? Number.parseInt(cursor, 10) : 0;
+    if (!Number.isFinite(offset) || offset < 0) {
+      throw new AppException('bad_request', 'Invalid cursor', 400);
+    }
+
     const pattern = `%${query}%`;
-    const rows = await this.prisma.$queryRaw<CompanyListItem[]>`
-      SELECT
-        c.id,
-        c.name,
-        c.cin,
-        c.isin,
-        c.symbol,
-        c."createdAt",
-        c."updatedAt"
-      FROM "Company" c
-      WHERE
-        c.name % ${query}
-        OR c.name ILIKE ${pattern}
-        OR COALESCE(c.cin, '') ILIKE ${pattern}
-        OR COALESCE(c.isin, '') ILIKE ${pattern}
-        OR COALESCE(c.symbol, '') ILIKE ${pattern}
-      ORDER BY similarity(c.name, ${query}) DESC, c."createdAt" DESC
-      LIMIT ${limit + 1}
+    const whereClause = Prisma.sql`
+      c.name % ${query}
+      OR c.name ILIKE ${pattern}
+      OR COALESCE(c.cin, '') ILIKE ${pattern}
+      OR COALESCE(c.isin, '') ILIKE ${pattern}
+      OR COALESCE(c.symbol, '') ILIKE ${pattern}
     `;
 
-    return this.paginate(rows, limit);
+    const [countRows, rows] = await Promise.all([
+      this.prisma.$queryRaw<{ count: number }[]>`
+        SELECT COUNT(*)::int AS count
+        FROM "Company" c
+        WHERE ${whereClause}
+      `,
+      this.prisma.$queryRaw<CompanyListItem[]>`
+        SELECT
+          c.id,
+          c.name,
+          c.cin,
+          c.isin,
+          c.symbol,
+          c."createdAt",
+          c."updatedAt"
+        FROM "Company" c
+        WHERE ${whereClause}
+        ORDER BY similarity(c.name, ${query}) DESC, c."createdAt" DESC
+        LIMIT ${limit + 1}
+        OFFSET ${offset}
+      `,
+    ]);
+
+    const total = countRows[0]?.count ?? 0;
+    return {
+      ...this.paginate(rows, limit, String(offset + limit)),
+      total,
+    };
   }
 
-  private paginate(rows: CompanyListItem[] | Company[], limit: number) {
+  private paginate(
+    rows: CompanyListItem[] | Company[],
+    limit: number,
+    nextCursorOverride?: string,
+  ) {
     const hasMore = rows.length > limit;
     const items = hasMore ? rows.slice(0, limit) : rows;
+    const last = items[items.length - 1];
     return {
       items: items.map((row) => this.toResponse(row)),
-      nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
+      nextCursor: hasMore
+        ? (nextCursorOverride ?? last?.id ?? null)
+        : null,
     };
   }
 

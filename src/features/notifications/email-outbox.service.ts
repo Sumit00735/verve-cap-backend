@@ -85,13 +85,16 @@ export class EmailOutboxService {
   }
 
   async list(params: { limit: number; cursor?: string }) {
-    const rows = await this.prisma.emailLog.findMany({
-      take: params.limit + 1,
-      orderBy: { createdAt: 'desc' },
-      ...(params.cursor
-        ? { cursor: { id: params.cursor }, skip: 1 }
-        : undefined),
-    });
+    const [rows, total] = await Promise.all([
+      this.prisma.emailLog.findMany({
+        take: params.limit + 1,
+        orderBy: { createdAt: 'desc' },
+        ...(params.cursor
+          ? { cursor: { id: params.cursor }, skip: 1 }
+          : undefined),
+      }),
+      this.prisma.emailLog.count(),
+    ]);
 
     const hasMore = rows.length > params.limit;
     const items = hasMore ? rows.slice(0, params.limit) : rows;
@@ -109,6 +112,7 @@ export class EmailOutboxService {
         sentAt: item.sentAt?.toISOString() ?? null,
       })),
       nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
+      total,
     };
   }
 }

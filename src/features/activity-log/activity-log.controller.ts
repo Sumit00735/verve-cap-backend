@@ -39,6 +39,7 @@ export class ActivityLogController {
         actor: row.actor,
       })),
       nextCursor: result.nextCursor,
+      total: result.total,
     };
   }
 }
