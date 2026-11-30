@@ -100,6 +100,17 @@ export class AdminUsersService {
       data: { status },
     });
 
+    if (
+      status === UserStatus.SUSPENDED ||
+      status === UserStatus.DEACTIVATED ||
+      status === UserStatus.REJECTED
+    ) {
+      await this.prisma.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+
     await this.activity.record({
       actorId: actor.id,
       action: 'user.status_changed',
