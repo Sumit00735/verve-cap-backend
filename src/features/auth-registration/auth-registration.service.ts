@@ -12,7 +12,10 @@ import { EmailOutboxService } from '../notifications/email-outbox.service';
 import type { RegisterInput } from './dto/register.dto';
 import type { SendVerificationInput } from './dto/send-verification.dto';
 import type { VerifyCodeInput } from './dto/verify-code.dto';
-import { normalizeContact } from './registration-taxonomy';
+import {
+  normalizeContact,
+  subRoleBelongsToCategory,
+} from './registration-taxonomy';
 
 const CODE_TTL_SECONDS = 900;
 const codeKey = (contact: string) => `registration:otp:${normalizeContact(contact)}`;
@@ -58,6 +61,14 @@ export class AuthRegistrationService {
   }
 
   async register(input: RegisterInput): Promise<{ status: 'pending' }> {
+    if (!subRoleBelongsToCategory(input.category, input.subRole)) {
+      throw new AppException(
+        'invalid_role_mapping',
+        'Role does not match the selected category',
+        400,
+      );
+    }
+
     const email = input.email.trim().toLowerCase();
     const contact = normalizeContact(input.contact);
     await this.assertVerificationCode(contact, input.verificationCode);

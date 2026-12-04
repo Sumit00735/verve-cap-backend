@@ -33,6 +33,16 @@ export class AuthRegistrationController {
   async register(@Body() body: unknown) {
     const parsed = registerSchema.safeParse(body);
     if (!parsed.success) {
+      const taxonomyIssue = parsed.error.issues.find(
+        (issue) => issue.path[0] === 'subRole' || issue.path[0] === 'category',
+      );
+      if (taxonomyIssue) {
+        throw new AppException(
+          'invalid_role_mapping',
+          'Role does not match the selected category',
+          400,
+        );
+      }
       throw new AppException('bad_request', 'Invalid registration', 400);
     }
     return this.registration.register(parsed.data);
