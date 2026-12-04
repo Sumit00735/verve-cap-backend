@@ -157,6 +157,14 @@ paths:
   /api/v1/documents:
     get:
       summary: Cross-matter document inbox
+  /api/v1/review/documents:
+    get:
+      summary: Documents awaiting reviewer action
+  /api/v1/matters/{matterId}/documents/{documentId}/reviews:
+    get:
+      summary: Review decision history
+    post:
+      summary: Record approve, reject, or clarification decision
   /api/v1/app/dashboard:
     get:
       summary: User app overview

@@ -72,4 +72,9 @@ export const registeredFeatures = [
     dependsOn: ['matters'],
     permissions: ['document.read', 'document.write'],
   }),
+  defineFeature({
+    key: 'document-review',
+    dependsOn: ['documents', 'dd-requests'],
+    permissions: ['document.review'],
+  }),
 ];

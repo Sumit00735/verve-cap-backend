@@ -60,6 +60,12 @@ enum DocumentReviewStatus {
   REJECTED
 }
 
+enum DocumentReviewDecision {
+  APPROVED
+  REJECTED
+  CLARIFICATION_REQUIRED
+}
+
 enum UserCategory {
   PRACTICING_PROFESSIONAL
   ADVISOR_INTERMEDIARY
@@ -127,6 +133,7 @@ model User {
   ddRequestsAssigned  DdRequest[]          @relation("DdRequestAssignee")
   ddRequestComments   DdRequestComment[]   @relation("DdRequestCommentAuthor")
   documentVersions    DocumentVersion[]    @relation("DocumentVersionUploader")
+  documentReviews     DocumentReview[]     @relation("DocumentReviewReviewer")
 }
 
 model Company {
@@ -278,6 +285,7 @@ model Document {
   request        DdRequest?        @relation(fields: [requestId], references: [id], onDelete: SetNull)
   versions       DocumentVersion[] @relation("DocumentVersions")
   currentVersion DocumentVersion?  @relation("DocumentCurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+  reviews        DocumentReview[]
 
   @@index([matterId])
   @@index([folderId])
@@ -299,9 +307,27 @@ model DocumentVersion {
   document      Document  @relation("DocumentVersions", fields: [documentId], references: [id], onDelete: Cascade)
   uploadedBy    User      @relation("DocumentVersionUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
   currentForDoc Document? @relation("DocumentCurrentVersion")
+  reviews       DocumentReview[]
 
   @@unique([documentId, versionNo])
   @@index([documentId])
+}
+
+model DocumentReview {
+  id         String                 @id @default(uuid())
+  documentId String
+  versionId  String
+  reviewerId String
+  decision   DocumentReviewDecision
+  comment    String?
+  decidedAt  DateTime               @default(now())
+
+  document Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version  DocumentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  reviewer User            @relation("DocumentReviewReviewer", fields: [reviewerId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@index([versionId])
 }
 
 model RefreshToken {

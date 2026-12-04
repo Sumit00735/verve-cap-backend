@@ -23,6 +23,7 @@ import { MattersModule } from './features/matters/matters.module';
 import { RolesMatterAccessModule } from './features/roles-matter-access/roles-matter-access.module';
 import { DdRequestsModule } from './features/dd-requests/dd-requests.module';
 import { DocumentsModule } from './features/documents/documents.module';
+import { DocumentReviewModule } from './features/document-review/document-review.module';
 import { StorageModule } from './core/storage/storage.module';
 
 @Module({
@@ -63,6 +64,7 @@ import { StorageModule } from './core/storage/storage.module';
     MattersModule,
     DdRequestsModule,
     DocumentsModule,
+    DocumentReviewModule,
   ],
 })
 export class AppModule {}

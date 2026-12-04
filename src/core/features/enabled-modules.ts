@@ -18,6 +18,7 @@ export const enabledModules = {
   matters: true,
   'dd-requests': true,
   documents: true,
+  'document-review': true,
 } as const;
 
 export type ModuleKey = keyof typeof enabledModules;

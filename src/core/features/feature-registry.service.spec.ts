@@ -28,6 +28,7 @@ describe('FeatureRegistryService', () => {
       'matters',
       'dd-requests',
       'documents',
+      'document-review',
     ]);
   });
 

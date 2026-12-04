@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   DdRequestStatus,
+  DocumentReviewStatus,
   DocumentScanStatus,
   Prisma,
   UserRole,
@@ -377,7 +378,10 @@ export class DocumentsService {
       });
       await tx.document.update({
         where: { id: documentId },
-        data: { currentVersionId: version.id },
+        data: {
+          currentVersionId: version.id,
+          reviewStatus: DocumentReviewStatus.PENDING,
+        },
       });
       if (document.requestId) {
         await tx.ddRequest.updateMany({
