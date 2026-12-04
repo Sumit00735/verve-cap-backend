@@ -16,6 +16,8 @@ export const enabledModules = {
   'user-dashboard': true,
   'roles-matter-access': true,
   matters: true,
+  'dd-requests': true,
+  documents: true,
 } as const;
 
 export type ModuleKey = keyof typeof enabledModules;

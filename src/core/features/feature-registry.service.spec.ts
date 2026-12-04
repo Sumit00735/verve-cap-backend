@@ -26,6 +26,8 @@ describe('FeatureRegistryService', () => {
       'user-dashboard',
       'roles-matter-access',
       'matters',
+      'dd-requests',
+      'documents',
     ]);
   });
 

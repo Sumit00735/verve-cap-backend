@@ -21,6 +21,26 @@ export class AppConfigService {
     return this.env.NODE_ENV === 'production';
   }
 
+  get documentMaxBytes(): number {
+    return this.env.DOCUMENT_MAX_BYTES;
+  }
+
+  get s3Config(): {
+    endpoint: string;
+    region: string;
+    bucket: string;
+    accessKey: string;
+    secretKey: string;
+  } {
+    return {
+      endpoint: this.env.S3_ENDPOINT,
+      region: this.env.S3_REGION,
+      bucket: this.env.S3_BUCKET,
+      accessKey: this.env.S3_ACCESS_KEY,
+      secretKey: this.env.S3_SECRET_KEY,
+    };
+  }
+
   get enabledFeatures(): string[] {
     const raw = this.env.FEATURES_ENABLED;
     if (!raw?.trim()) {

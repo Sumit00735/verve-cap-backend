@@ -35,6 +35,17 @@ export const envSchema = z
       .string()
       .regex(/^\d{6}$/)
       .optional(),
+    S3_ENDPOINT: z.string().url().default('http://127.0.0.1:9000'),
+    S3_REGION: z.string().min(1).default('us-east-1'),
+    S3_BUCKET: z.string().min(1).default('dealdesk'),
+    S3_ACCESS_KEY: z.string().min(1).default('dealdesk'),
+    S3_SECRET_KEY: z.string().min(1).default('dealdeskdesk'),
+    DOCUMENT_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024)
+      .max(104857600)
+      .default(52428800),
   })
   .strict()
   .transform((data) => {
@@ -63,6 +74,12 @@ const envKeys = [
   'MAIL_SMTP_PORT',
   'MAIL_FROM',
   'REGISTRATION_VERIFY_TEST_CODE',
+  'S3_ENDPOINT',
+  'S3_REGION',
+  'S3_BUCKET',
+  'S3_ACCESS_KEY',
+  'S3_SECRET_KEY',
+  'DOCUMENT_MAX_BYTES',
 ] as const;
 
 export function pickEnv(

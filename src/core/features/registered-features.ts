@@ -62,4 +62,14 @@ export const registeredFeatures = [
     dependsOn: ['roles-matter-access', 'companies'],
     permissions: ['matter.read', 'matter.write'],
   }),
+  defineFeature({
+    key: 'dd-requests',
+    dependsOn: ['matters'],
+    permissions: ['dd.read', 'dd.write'],
+  }),
+  defineFeature({
+    key: 'documents',
+    dependsOn: ['matters'],
+    permissions: ['document.read', 'document.write'],
+  }),
 ];

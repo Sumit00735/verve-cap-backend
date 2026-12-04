@@ -21,6 +21,9 @@ import { UserDashboardModule } from './features/user-dashboard/user-dashboard.mo
 import { MatterAccessModule } from './core/matter-access/matter-access.module';
 import { MattersModule } from './features/matters/matters.module';
 import { RolesMatterAccessModule } from './features/roles-matter-access/roles-matter-access.module';
+import { DdRequestsModule } from './features/dd-requests/dd-requests.module';
+import { DocumentsModule } from './features/documents/documents.module';
+import { StorageModule } from './core/storage/storage.module';
 
 @Module({
   imports: [
@@ -55,8 +58,11 @@ import { RolesMatterAccessModule } from './features/roles-matter-access/roles-ma
     CompaniesModule,
     UserDashboardModule,
     MatterAccessModule,
+    StorageModule,
     RolesMatterAccessModule,
     MattersModule,
+    DdRequestsModule,
+    DocumentsModule,
   ],
 })
 export class AppModule {}

@@ -100,6 +100,63 @@ paths:
       summary: Change member matter role
     delete:
       summary: Revoke matter access for a user
+  /api/v1/matters/{matterId}/dd/lists:
+    get:
+      summary: List DD checklists for a matter
+    post:
+      summary: Create checklist
+  /api/v1/matters/{matterId}/dd/lists/{listId}:
+    patch:
+      summary: Update checklist
+    delete:
+      summary: Delete checklist
+  /api/v1/matters/{matterId}/dd/requests:
+    get:
+      summary: List DD requests in a matter
+    post:
+      summary: Create DD request
+  /api/v1/matters/{matterId}/dd/requests/{requestId}:
+    get:
+      summary: Get DD request
+    patch:
+      summary: Update fields or status
+  /api/v1/matters/{matterId}/dd/requests/{requestId}/comments:
+    get:
+      summary: List request comments
+    post:
+      summary: Add comment
+  /api/v1/matters/{matterId}/dd/progress:
+    get:
+      summary: Matter DD progress counts
+  /api/v1/dd/requests:
+    get:
+      summary: Inbox of DD requests across accessible matters
+  /api/v1/matters/{matterId}/folders:
+    get:
+      summary: List matter folders
+    post:
+      summary: Create folder
+  /api/v1/matters/{matterId}/documents:
+    get:
+      summary: List matter documents
+  /api/v1/matters/{matterId}/documents/init-upload:
+    post:
+      summary: Start new document upload (presigned PUT)
+  /api/v1/matters/{matterId}/documents/{documentId}:
+    get:
+      summary: Document detail and version timeline
+  /api/v1/matters/{matterId}/documents/{documentId}/init-version:
+    post:
+      summary: Start new version upload
+  /api/v1/matters/{matterId}/documents/{documentId}/complete-upload:
+    post:
+      summary: Finalize upload after S3 PUT
+  /api/v1/matters/{matterId}/documents/{documentId}/download-url:
+    get:
+      summary: Presigned download URL for clean version
+  /api/v1/documents:
+    get:
+      summary: Cross-matter document inbox
   /api/v1/app/dashboard:
     get:
       summary: User app overview
