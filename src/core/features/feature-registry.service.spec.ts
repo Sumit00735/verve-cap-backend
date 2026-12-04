@@ -23,6 +23,9 @@ describe('FeatureRegistryService', () => {
       'roles-access',
       'profile',
       'companies',
+      'user-dashboard',
+      'roles-matter-access',
+      'matters',
     ]);
   });
 

@@ -14,6 +14,8 @@ export const enabledModules = {
   profile: true,
   companies: true,
   'user-dashboard': true,
+  'roles-matter-access': true,
+  matters: true,
 } as const;
 
 export type ModuleKey = keyof typeof enabledModules;

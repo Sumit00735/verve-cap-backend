@@ -18,6 +18,9 @@ import { ProfileModule } from './features/profile/profile.module';
 import { RolesAccessModule } from './features/roles-access/roles-access.module';
 import { PasswordResetModule } from './features/password-reset/password-reset.module';
 import { UserDashboardModule } from './features/user-dashboard/user-dashboard.module';
+import { MatterAccessModule } from './core/matter-access/matter-access.module';
+import { MattersModule } from './features/matters/matters.module';
+import { RolesMatterAccessModule } from './features/roles-matter-access/roles-matter-access.module';
 
 @Module({
   imports: [
@@ -51,6 +54,9 @@ import { UserDashboardModule } from './features/user-dashboard/user-dashboard.mo
     ProfileModule,
     CompaniesModule,
     UserDashboardModule,
+    MatterAccessModule,
+    RolesMatterAccessModule,
+    MattersModule,
   ],
 })
 export class AppModule {}

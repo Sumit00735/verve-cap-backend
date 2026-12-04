@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: DealDesk API
   version: 1.0.0-beta
-  description: Phase 1 auth and admin modules.
+  description: Phase 1 auth and admin modules; Phase 2 matters and member access.
 paths:
   /health:
     get:
@@ -74,6 +74,32 @@ paths:
       summary: Get company
     patch:
       summary: Update company
+  /api/v1/matters:
+    get:
+      summary: List matters for the signed-in user
+      responses:
+        '200':
+          description: Cursor page with items, nextCursor, and total
+    post:
+      summary: Create matter
+  /api/v1/matters/{id}:
+    get:
+      summary: Get matter
+    patch:
+      summary: Update matter fields or status
+  /api/v1/matters/{matterId}/members:
+    get:
+      summary: List active matter members
+    post:
+      summary: Add or reinstate a matter member
+      responses:
+        '409':
+          description: duplicate_member or last_owner
+  /api/v1/matters/{matterId}/members/{userId}:
+    patch:
+      summary: Change member matter role
+    delete:
+      summary: Revoke matter access for a user
   /api/v1/app/dashboard:
     get:
       summary: User app overview

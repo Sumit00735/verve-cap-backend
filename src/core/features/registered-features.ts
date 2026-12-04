@@ -52,4 +52,14 @@ export const registeredFeatures = [
     dependsOn: ['companies'],
     permissions: [],
   }),
+  defineFeature({
+    key: 'roles-matter-access',
+    dependsOn: ['auth-sessions'],
+    permissions: ['matter.members.read', 'matter.members.write'],
+  }),
+  defineFeature({
+    key: 'matters',
+    dependsOn: ['roles-matter-access', 'companies'],
+    permissions: ['matter.read', 'matter.write'],
+  }),
 ];
