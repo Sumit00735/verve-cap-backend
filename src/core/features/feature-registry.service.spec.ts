@@ -30,6 +30,7 @@ describe('FeatureRegistryService', () => {
       'documents',
       'document-review',
       'investor-invites',
+      'nda-consent',
     ]);
   });
 

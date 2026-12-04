@@ -82,4 +82,9 @@ export const registeredFeatures = [
     dependsOn: ['matters', 'roles-matter-access'],
     permissions: ['invitation.write'],
   }),
+  defineFeature({
+    key: 'nda-consent',
+    dependsOn: ['matters', 'investor-invites'],
+    permissions: [],
+  }),
 ];

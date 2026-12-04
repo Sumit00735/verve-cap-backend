@@ -182,6 +182,12 @@ paths:
   /api/v1/invitations/public/verify:
     post:
       summary: Verify OTP and accept invitation
+  /api/v1/matters/{matterId}/nda:
+    get:
+      summary: NDA template and acceptance status for the signed-in user on a matter
+  /api/v1/matters/{matterId}/nda/accept:
+    post:
+      summary: Record immutable NDA acceptance for the active template
   /api/v1/app/dashboard:
     get:
       summary: User app overview

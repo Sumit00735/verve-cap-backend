@@ -142,6 +142,7 @@ model User {
   documentVersions    DocumentVersion[]    @relation("DocumentVersionUploader")
   documentReviews     DocumentReview[]     @relation("DocumentReviewReviewer")
   matterInvitesCreated MatterInvitation[]  @relation("MatterInvitationInviter")
+  ndaAcceptances       NdaAcceptance[]
 }
 
 model Company {
@@ -183,6 +184,7 @@ model Matter {
   folders    Folder[]
   documents  Document[]
   invitations MatterInvitation[]
+  ndaAcceptances NdaAcceptance[]
 
   @@index([companyId])
   @@index([ownerId])
@@ -375,6 +377,36 @@ model InvitationOtpChallenge {
   invitation MatterInvitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
 
   @@index([invitationId])
+}
+
+model NdaTemplate {
+  id        String   @id @default(uuid())
+  version   Int      @unique
+  textHash  String
+  body      String   @db.Text
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  acceptances NdaAcceptance[]
+}
+
+model NdaAcceptance {
+  id         String   @id @default(uuid())
+  userId     String
+  matterId   String
+  templateId String
+  fullName   String
+  acceptedAt DateTime @default(now())
+  ip         String?
+  userAgent  String?
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  matter   Matter      @relation(fields: [matterId], references: [id], onDelete: Cascade)
+  template NdaTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, matterId, templateId])
+  @@index([matterId])
+  @@index([userId])
 }
 
 model RefreshToken {

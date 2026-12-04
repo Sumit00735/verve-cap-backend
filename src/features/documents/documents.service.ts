@@ -17,6 +17,7 @@ import {
 } from '../../core/storage/file-allowlist';
 import { S3ObjectStorageService } from '../../core/storage/s3-object-storage.service';
 import { ActivityLogService } from '../activity-log/activity-log.service';
+import { NdaConsentService } from '../nda-consent/nda-consent.service';
 import {
   requireMatterDownload,
   requireMatterManage,
@@ -37,10 +38,12 @@ export class DocumentsService {
     private readonly storage: S3ObjectStorageService,
     private readonly config: AppConfigService,
     private readonly activity: ActivityLogService,
+    private readonly nda: NdaConsentService,
   ) {}
 
   async listFolders(actor: SessionUser, matterId: string) {
     await requireMatterView(this.policy, actor, matterId);
+    await this.nda.assertProtectedContent(actor, matterId);
     const rows = await this.prisma.folder.findMany({
       where: { matterId },
       orderBy: { name: 'asc' },
@@ -79,6 +82,7 @@ export class DocumentsService {
     },
   ) {
     await requireMatterView(this.policy, actor, matterId);
+    await this.nda.assertProtectedContent(actor, matterId);
     const where: Prisma.DocumentWhereInput = {
       matterId,
       ...(params.folderId ? { folderId: params.folderId } : {}),
@@ -172,6 +176,7 @@ export class DocumentsService {
 
   async getDocument(actor: SessionUser, matterId: string, documentId: string) {
     await requireMatterView(this.policy, actor, matterId);
+    await this.nda.assertProtectedContent(actor, matterId);
     const doc = await this.prisma.document.findFirst({
       where: { id: documentId, matterId },
       include: {
@@ -412,6 +417,7 @@ export class DocumentsService {
     versionId?: string,
   ) {
     await requireMatterDownload(this.policy, actor, matterId);
+    await this.nda.assertProtectedContent(actor, matterId);
     const doc = await this.prisma.document.findFirst({
       where: { id: documentId, matterId },
       include: { currentVersion: true },
