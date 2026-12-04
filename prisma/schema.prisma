@@ -66,6 +66,13 @@ enum DocumentReviewDecision {
   CLARIFICATION_REQUIRED
 }
 
+enum InvitationStatus {
+  SENT
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
 enum UserCategory {
   PRACTICING_PROFESSIONAL
   ADVISOR_INTERMEDIARY
@@ -134,6 +141,7 @@ model User {
   ddRequestComments   DdRequestComment[]   @relation("DdRequestCommentAuthor")
   documentVersions    DocumentVersion[]    @relation("DocumentVersionUploader")
   documentReviews     DocumentReview[]     @relation("DocumentReviewReviewer")
+  matterInvitesCreated MatterInvitation[]  @relation("MatterInvitationInviter")
 }
 
 model Company {
@@ -174,6 +182,7 @@ model Matter {
   ddRequests DdRequest[]
   folders    Folder[]
   documents  Document[]
+  invitations MatterInvitation[]
 
   @@index([companyId])
   @@index([ownerId])
@@ -328,6 +337,44 @@ model DocumentReview {
 
   @@index([documentId])
   @@index([versionId])
+}
+
+model MatterInvitation {
+  id           String           @id @default(uuid())
+  matterId     String
+  email        String
+  name         String
+  organisation String?
+  tokenHash    String           @unique
+  status       InvitationStatus @default(SENT)
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  revokedAt    DateTime?
+  invitedById  String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  matter    Matter         @relation(fields: [matterId], references: [id], onDelete: Cascade)
+  invitedBy User           @relation("MatterInvitationInviter", fields: [invitedById], references: [id], onDelete: Restrict)
+  otpChallenges InvitationOtpChallenge[]
+
+  @@index([matterId])
+  @@index([email])
+  @@index([status])
+}
+
+model InvitationOtpChallenge {
+  id           String    @id @default(uuid())
+  invitationId String
+  codeHash     String
+  expiresAt    DateTime
+  attempts     Int       @default(0)
+  consumedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  invitation MatterInvitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+
+  @@index([invitationId])
 }
 
 model RefreshToken {

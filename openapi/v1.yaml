@@ -165,6 +165,23 @@ paths:
       summary: Review decision history
     post:
       summary: Record approve, reject, or clarification decision
+  /api/v1/matters/{matterId}/invitations:
+    get:
+      summary: List matter invitations
+    post:
+      summary: Invite investor or external participant
+  /api/v1/matters/{matterId}/invitations/{invitationId}/revoke:
+    post:
+      summary: Revoke a pending invitation
+  /api/v1/invitations/public/preview:
+    post:
+      summary: Public invitation preview by token
+  /api/v1/invitations/public/request-otp:
+    post:
+      summary: Send invitation email OTP
+  /api/v1/invitations/public/verify:
+    post:
+      summary: Verify OTP and accept invitation
   /api/v1/app/dashboard:
     get:
       summary: User app overview

@@ -24,6 +24,7 @@ import { RolesMatterAccessModule } from './features/roles-matter-access/roles-ma
 import { DdRequestsModule } from './features/dd-requests/dd-requests.module';
 import { DocumentsModule } from './features/documents/documents.module';
 import { DocumentReviewModule } from './features/document-review/document-review.module';
+import { InvestorInvitesModule } from './features/investor-invites/investor-invites.module';
 import { StorageModule } from './core/storage/storage.module';
 
 @Module({
@@ -65,6 +66,7 @@ import { StorageModule } from './core/storage/storage.module';
     DdRequestsModule,
     DocumentsModule,
     DocumentReviewModule,
+    InvestorInvitesModule,
   ],
 })
 export class AppModule {}

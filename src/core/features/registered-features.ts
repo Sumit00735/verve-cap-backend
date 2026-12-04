@@ -77,4 +77,9 @@ export const registeredFeatures = [
     dependsOn: ['documents', 'dd-requests'],
     permissions: ['document.review'],
   }),
+  defineFeature({
+    key: 'investor-invites',
+    dependsOn: ['matters', 'roles-matter-access'],
+    permissions: ['invitation.write'],
+  }),
 ];

@@ -6,6 +6,9 @@ export type EmailTemplateContext = {
   email: string;
   resetUrl?: string;
   verificationCode?: string;
+  inviteUrl?: string;
+  matterName?: string;
+  organisation?: string;
 };
 
 export type RenderedEmail = {
@@ -114,6 +117,45 @@ export function renderEmail(
           'Use the link below to choose a new password. It expires in 15 minutes.',
           `<p><a href="${escapeHtml(context.resetUrl)}">Reset password</a></p>`,
           'If you did not request this, you can ignore this email.',
+        ),
+      };
+    case 'matter_invitation':
+      if (!context.inviteUrl || !context.matterName) {
+        throw new Error('matter_invitation requires inviteUrl and matterName');
+      }
+      return {
+        subject: `Invitation to ${context.matterName} on ${BRAND_NAME}`,
+        text: [
+          `Hello ${context.name},`,
+          '',
+          `You have been invited to participate in the matter "${context.matterName}".`,
+          'Open the link below to verify your email and accept the invitation:',
+          context.inviteUrl,
+          '',
+          signoff,
+        ].join('\n'),
+        html: paragraphEmail(
+          `Hello ${escapeHtml(context.name)},`,
+          `You have been invited to participate in the matter <strong>${escapeHtml(context.matterName)}</strong>.`,
+          `<p><a href="${escapeHtml(context.inviteUrl)}">Accept invitation</a></p>`,
+        ),
+      };
+    case 'invitation_otp':
+      if (!context.verificationCode) {
+        throw new Error('invitation_otp requires verificationCode');
+      }
+      return {
+        subject: `Your ${BRAND_NAME} invitation code`,
+        text: [
+          `Hello ${context.name},`,
+          '',
+          `Your verification code is ${context.verificationCode}. It expires in 10 minutes.`,
+          '',
+          signoff,
+        ].join('\n'),
+        html: paragraphEmail(
+          `Hello ${escapeHtml(context.name)},`,
+          `Your verification code is <strong>${escapeHtml(context.verificationCode)}</strong>. It expires in 10 minutes.`,
         ),
       };
     default: {

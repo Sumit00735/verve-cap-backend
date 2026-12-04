@@ -29,6 +29,7 @@ describe('FeatureRegistryService', () => {
       'dd-requests',
       'documents',
       'document-review',
+      'investor-invites',
     ]);
   });
 
