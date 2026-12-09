@@ -46,13 +46,30 @@ export const envSchema = z
       .min(1024)
       .max(104857600)
       .default(52428800),
+    PROBE_TRANSPORT: z.enum(['http', 'noop']).optional(),
+    PROBE_API_KEY: z.string().min(1).optional(),
+    PROBE_BASE_URL: z.string().url().default('https://api.probe42.in'),
+    PROBE_PATH_PREFIX: z.string().min(1).default('probe_pro_sandbox'),
+    PROBE_REPORTS_PREFIX: z.string().min(1).default('probe_reports_sandbox'),
+    PROBE_API_KEY_HEADER: z.string().min(1).default('x-api-key'),
+    PROBE_AES_KEY: z.string().min(1).optional(),
+    PROBE_AES_IV: z.string().min(1).optional(),
   })
   .strict()
   .transform((data) => {
     const mailTransport =
       data.MAIL_TRANSPORT ??
       (data.NODE_ENV === 'test' ? ('noop' as const) : ('smtp' as const));
-    return { ...data, MAIL_TRANSPORT: mailTransport };
+    const probeTransport =
+      data.PROBE_TRANSPORT ??
+      (data.NODE_ENV === 'test' || !data.PROBE_API_KEY
+        ? ('noop' as const)
+        : ('http' as const));
+    return {
+      ...data,
+      MAIL_TRANSPORT: mailTransport,
+      PROBE_TRANSPORT: probeTransport,
+    };
   });
 
 export type Env = z.infer<typeof envSchema>;
@@ -80,6 +97,14 @@ const envKeys = [
   'S3_ACCESS_KEY',
   'S3_SECRET_KEY',
   'DOCUMENT_MAX_BYTES',
+  'PROBE_TRANSPORT',
+  'PROBE_API_KEY',
+  'PROBE_BASE_URL',
+  'PROBE_PATH_PREFIX',
+  'PROBE_REPORTS_PREFIX',
+  'PROBE_API_KEY_HEADER',
+  'PROBE_AES_KEY',
+  'PROBE_AES_IV',
 ] as const;
 
 export function pickEnv(

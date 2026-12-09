@@ -65,6 +65,18 @@ export class RedisService implements OnModuleDestroy {
     await this.client.del(key);
   }
 
+  async setIfNotExists(
+    key: string,
+    value: string,
+    ttlSeconds: number,
+  ): Promise<boolean> {
+    if (this.client.status === 'wait') {
+      await this.client.connect();
+    }
+    const result = await this.client.set(key, value, 'EX', ttlSeconds, 'NX');
+    return result === 'OK';
+  }
+
   async incrWithExpiry(key: string, ttlSeconds: number): Promise<number> {
     if (this.client.status === 'wait') {
       await this.client.connect();

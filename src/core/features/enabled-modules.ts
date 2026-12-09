@@ -14,6 +14,7 @@ export const enabledModules = {
   profile: true,
   companies: true,
   'user-dashboard': true,
+  'api-integration': true,
   'roles-matter-access': true,
   matters: true,
   'dd-requests': true,

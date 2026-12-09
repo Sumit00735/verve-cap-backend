@@ -26,6 +26,7 @@ import { DocumentsModule } from './features/documents/documents.module';
 import { DocumentReviewModule } from './features/document-review/document-review.module';
 import { InvestorInvitesModule } from './features/investor-invites/investor-invites.module';
 import { NdaConsentModule } from './features/nda-consent/nda-consent.module';
+import { ApiIntegrationModule } from './features/api-integration/api-integration.module';
 import { StorageModule } from './core/storage/storage.module';
 
 @Module({
@@ -69,6 +70,7 @@ import { StorageModule } from './core/storage/storage.module';
     DocumentReviewModule,
     InvestorInvitesModule,
     NdaConsentModule,
+    ApiIntegrationModule,
   ],
 })
 export class AppModule {}

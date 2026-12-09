@@ -24,6 +24,7 @@ describe('FeatureRegistryService', () => {
       'profile',
       'companies',
       'user-dashboard',
+      'api-integration',
       'roles-matter-access',
       'matters',
       'dd-requests',

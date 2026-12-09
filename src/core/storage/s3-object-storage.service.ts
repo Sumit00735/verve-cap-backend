@@ -73,6 +73,30 @@ export class S3ObjectStorageService implements OnModuleInit {
     return { downloadUrl, expiresInSeconds };
   }
 
+  async putObject(
+    storageKey: string,
+    body: Buffer,
+    contentType: string,
+  ): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: storageKey,
+        Body: body,
+        ContentType: contentType,
+      }),
+    );
+  }
+
+  async objectExists(storageKey: string): Promise<boolean> {
+    try {
+      await this.headObject(storageKey);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async headObject(
     storageKey: string,
   ): Promise<{ sizeBytes: number; contentType: string | undefined }> {

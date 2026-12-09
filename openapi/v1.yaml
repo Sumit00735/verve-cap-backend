@@ -188,6 +188,24 @@ paths:
   /api/v1/matters/{matterId}/nda/accept:
     post:
       summary: Record immutable NDA acceptance for the active template
+  /api/v1/integrations/probe/status:
+    get:
+      summary: Probe42 connection status, last sync, and pending comprehensive updates
+  /api/v1/integrations/probe/search:
+    get:
+      summary: Search Probe entities by company or LLP legal name
+  /api/v1/integrations/probe/entities/{type}/{id}:
+    get:
+      summary: Stored Probe base, comprehensive, and data-status view for a company, LLP, or P&P
+  /api/v1/integrations/probe/entities/{type}/{id}/refresh:
+    post:
+      summary: Re-run Data Status then Comprehensive per Probe update workflow
+  /api/v1/integrations/probe/entities/{type}/{id}/documents:
+    get:
+      summary: Signed download URL for a cached Probe PDF
+  /api/v1/integrations/probe/directors/{dinOrPan}:
+    get:
+      summary: Director details and network from stored Probe payloads
   /api/v1/app/dashboard:
     get:
       summary: User app overview

@@ -53,6 +53,11 @@ export const registeredFeatures = [
     permissions: [],
   }),
   defineFeature({
+    key: 'api-integration',
+    dependsOn: ['companies'],
+    permissions: [],
+  }),
+  defineFeature({
     key: 'roles-matter-access',
     dependsOn: ['auth-sessions'],
     permissions: ['matter.members.read', 'matter.members.write'],
