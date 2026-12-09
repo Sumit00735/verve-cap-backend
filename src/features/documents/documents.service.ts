@@ -3,6 +3,7 @@ import {
   DdRequestStatus,
   DocumentReviewStatus,
   DocumentScanStatus,
+  MatterRole,
   Prisma,
   UserRole,
 } from '@prisma/client';
@@ -19,6 +20,7 @@ import {
 import { S3ObjectStorageService } from '../../core/storage/s3-object-storage.service';
 import { ActivityLogService } from '../activity-log/activity-log.service';
 import { NdaConsentService } from '../nda-consent/nda-consent.service';
+import { WatermarkingService } from '../watermarking/watermarking.service';
 import {
   requireMatterDownload,
   requireMatterManage,
@@ -41,6 +43,7 @@ export class DocumentsService {
     private readonly config: AppConfigService,
     private readonly activity: ActivityLogService,
     private readonly nda: NdaConsentService,
+    private readonly watermarks: WatermarkingService,
   ) {}
 
   async listFolders(actor: SessionUser, matterId: string) {
@@ -455,11 +458,44 @@ export class DocumentsService {
       throw new AppException('not_found', 'Not found', 404);
     }
 
+    const membership = await this.policy.loadMembership(matterId, actor.id);
+    if (
+      membership?.matterRole === MatterRole.INVESTOR &&
+      actor.role !== UserRole.ADMIN
+    ) {
+      if (doc.folderId) {
+        const allowed = await this.folderGrants.canDownloadFolder(
+          matterId,
+          actor.id,
+          doc.folderId,
+        );
+        if (!allowed) {
+          throw new AppException('not_found', 'Not found', 404);
+        }
+      }
+      const stamped = await this.watermarks.signedWatermarkedUrl({
+        actor,
+        storageKey: version.storageKey,
+        mimeType: version.mimeType,
+        versionId: version.id,
+        kind: 'download',
+      });
+      return {
+        downloadUrl: stamped.url,
+        expiresInSeconds: stamped.expiresInSeconds,
+        versionId: version.id,
+        watermarked: true as const,
+        mimeType: stamped.mimeType,
+      };
+    }
+
     const signed = await this.storage.createDownloadUrl(version.storageKey);
     return {
       downloadUrl: signed.downloadUrl,
       expiresInSeconds: signed.expiresInSeconds,
       versionId: version.id,
+      watermarked: false as const,
+      mimeType: version.mimeType,
     };
   }
 

@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { MatterRole, UserRole } from '@prisma/client';
+import { DocumentScanStatus, MatterRole, UserRole } from '@prisma/client';
 import type { SessionUser } from '../../core/auth/auth.types';
 import { AppException } from '../../core/errors/app.exception';
 import { FolderGrantService } from '../../core/matter-access/folder-grant.service';
 import { MatterPolicyService } from '../../core/matter-access/matter-policy.service';
 import { PrismaService } from '../../core/prisma/prisma.service';
+import { S3ObjectStorageService } from '../../core/storage/s3-object-storage.service';
 import { ActivityLogService } from '../activity-log/activity-log.service';
 import { DocumentsService } from '../documents/documents.service';
 import { NdaConsentService } from '../nda-consent/nda-consent.service';
+import { WatermarkingService } from '../watermarking/watermarking.service';
 import type { SetFolderGrantsInput } from './dto/folder-grants.dto';
 
 @Injectable()
@@ -18,7 +20,9 @@ export class DealRoomService {
     private readonly folderGrants: FolderGrantService,
     private readonly nda: NdaConsentService,
     private readonly documents: DocumentsService,
-    private readonly activity: ActivityLogService,
+    private readonly activityLog: ActivityLogService,
+    private readonly watermarks: WatermarkingService,
+    private readonly storage: S3ObjectStorageService,
   ) {}
 
   async listRooms(actor: SessionUser) {
@@ -89,12 +93,81 @@ export class DealRoomService {
     return this.documents.listFolders(actor, matterId);
   }
 
-  listDocuments(
+  async listDocuments(
     actor: SessionUser,
     matterId: string,
     params: { limit: number; cursor?: string; folderId?: string },
   ) {
-    return this.documents.listDocuments(actor, matterId, params);
+    const data = await this.documents.listDocuments(actor, matterId, params);
+    const membership = await this.policy.loadMembership(matterId, actor.id);
+    const investor =
+      membership?.matterRole === MatterRole.INVESTOR &&
+      actor.role !== UserRole.ADMIN;
+    const downloadByFolder = new Map<string, boolean>();
+    const items = [];
+    for (const item of data.items) {
+      const previewSupported = this.watermarks.canStamp(
+        item.currentVersion?.mimeType ?? '',
+      );
+      let canDownload = true;
+      if (investor) {
+        if (!item.folderId) {
+          canDownload = false;
+        } else if (downloadByFolder.has(item.folderId)) {
+          canDownload = downloadByFolder.get(item.folderId) ?? false;
+        } else {
+          canDownload = await this.folderGrants.canDownloadFolder(
+            matterId,
+            actor.id,
+            item.folderId,
+          );
+          downloadByFolder.set(item.folderId, canDownload);
+        }
+      }
+      items.push({
+        ...item,
+        previewSupported,
+        canDownload,
+        watermarkedForViewer: Boolean(investor),
+      });
+    }
+    return { ...data, items };
+  }
+
+  async previewUrl(
+    actor: SessionUser,
+    matterId: string,
+    documentId: string,
+  ) {
+    const version = await this.loadCleanVersion(actor, matterId, documentId);
+    const membership = await this.policy.loadMembership(matterId, actor.id);
+    const investor =
+      membership?.matterRole === MatterRole.INVESTOR &&
+      actor.role !== UserRole.ADMIN;
+    if (investor) {
+      const stamped = await this.watermarks.signedWatermarkedUrl({
+        actor,
+        storageKey: version.storageKey,
+        mimeType: version.mimeType,
+        versionId: version.id,
+        kind: 'preview',
+      });
+      return {
+        previewUrl: stamped.url,
+        expiresInSeconds: stamped.expiresInSeconds,
+        versionId: version.id,
+        watermarked: true as const,
+        mimeType: stamped.mimeType,
+      };
+    }
+    const signed = await this.storage.createDownloadUrl(version.storageKey);
+    return {
+      previewUrl: signed.downloadUrl,
+      expiresInSeconds: signed.expiresInSeconds,
+      versionId: version.id,
+      watermarked: false as const,
+      mimeType: version.mimeType,
+    };
   }
 
   async downloadUrl(
@@ -112,7 +185,7 @@ export class DealRoomService {
       throw new AppException('not_found', 'Not found', 404);
     }
     const signed = await this.documents.downloadUrl(actor, matterId, documentId);
-    await this.activity.record({
+    await this.activityLog.record({
       actorId: actor.id,
       action: 'deal_room.download',
       targetType: 'matter',
@@ -186,7 +259,7 @@ export class DealRoomService {
         });
       }
     });
-    await this.activity.record({
+    await this.activityLog.record({
       actorId: actor.id,
       action: 'deal_room.grants_updated',
       targetType: 'matter',
@@ -213,6 +286,33 @@ export class DealRoomService {
         actor: row.actor,
       })),
     };
+  }
+
+  private async loadCleanVersion(
+    actor: SessionUser,
+    matterId: string,
+    documentId: string,
+  ) {
+    await this.requireView(actor, matterId);
+    await this.nda.assertProtectedContent(actor, matterId);
+    const doc = await this.prisma.document.findFirst({
+      where: { id: documentId, matterId },
+      include: { currentVersion: true },
+    });
+    if (!doc?.currentVersion) {
+      throw new AppException('not_found', 'Not found', 404);
+    }
+    const membership = await this.policy.loadMembership(matterId, actor.id);
+    if (!this.folderGrants.seesAllFolders(actor, membership)) {
+      const allowed = await this.folderGrants.allowedFolderIds(matterId, actor.id);
+      if (!doc.folderId || !allowed.has(doc.folderId)) {
+        throw new AppException('not_found', 'Not found', 404);
+      }
+    }
+    if (doc.currentVersion.scanStatus !== DocumentScanStatus.CLEAN) {
+      throw new AppException('not_found', 'Not found', 404);
+    }
+    return doc.currentVersion;
   }
 
   private async requireView(actor: SessionUser, matterId: string) {

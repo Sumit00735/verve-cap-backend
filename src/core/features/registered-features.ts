@@ -97,4 +97,9 @@ export const registeredFeatures = [
     dependsOn: ['documents', 'nda-consent'],
     permissions: [],
   }),
+  defineFeature({
+    key: 'watermarking',
+    dependsOn: ['documents', 'deal-room'],
+    permissions: [],
+  }),
 ];

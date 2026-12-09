@@ -73,6 +73,24 @@ export class S3ObjectStorageService implements OnModuleInit {
     return { downloadUrl, expiresInSeconds };
   }
 
+  async getObject(storageKey: string): Promise<Buffer> {
+    const result = await this.client.send(
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: storageKey,
+      }),
+    );
+    const body = result.Body;
+    if (!body) {
+      return Buffer.alloc(0);
+    }
+    const chunks: Buffer[] = [];
+    for await (const chunk of body as AsyncIterable<Buffer>) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
+  }
+
   async putObject(
     storageKey: string,
     body: Buffer,

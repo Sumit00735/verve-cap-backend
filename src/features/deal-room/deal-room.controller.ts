@@ -72,6 +72,15 @@ export class DealRoomController {
     return this.rooms.listDocuments(requireActor(actor), matterId, parsed.data);
   }
 
+  @Get('matters/:matterId/documents/:documentId/preview-url')
+  preview(
+    @CurrentUser() actor: SessionUser | undefined,
+    @Param('matterId') matterId: string,
+    @Param('documentId') documentId: string,
+  ) {
+    return this.rooms.previewUrl(requireActor(actor), matterId, documentId);
+  }
+
   @Get('matters/:matterId/documents/:documentId/download-url')
   download(
     @CurrentUser() actor: SessionUser | undefined,

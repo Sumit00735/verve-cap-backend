@@ -200,9 +200,12 @@ paths:
   /api/v1/deal-room/matters/{matterId}/documents:
     get:
       summary: Documents in permitted folders
+  /api/v1/deal-room/matters/{matterId}/documents/{documentId}/preview-url:
+    get:
+      summary: Short-lived URL for a watermarked first-page preview (investors) or original preview (staff)
   /api/v1/deal-room/matters/{matterId}/documents/{documentId}/download-url:
     get:
-      summary: Short-lived download URL for a permitted document
+      summary: Short-lived download URL; investors receive a watermarked PDF copy, never the original file
   /api/v1/deal-room/matters/{matterId}/grants:
     get:
       summary: Investor folder grants (owners)

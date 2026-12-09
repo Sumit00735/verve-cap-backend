@@ -40,6 +40,7 @@
     "jsonwebtoken": "^9.0.3",
     "nestjs-pino": "^4.4.0",
     "nodemailer": "^10.6.1",
+    "pdf-lib": "^1.17.1",
     "pino": "9.6.0",
     "pino-http": "^10.4.0",
     "reflect-metadata": "^0.2.0",

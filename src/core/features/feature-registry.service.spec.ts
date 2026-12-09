@@ -33,6 +33,7 @@ describe('FeatureRegistryService', () => {
       'investor-invites',
       'nda-consent',
       'deal-room',
+      'watermarking',
     ]);
   });
 

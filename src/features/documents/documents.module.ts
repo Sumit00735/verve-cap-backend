@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ActivityLogModule } from '../activity-log/activity-log.module';
 import { NdaConsentModule } from '../nda-consent/nda-consent.module';
+import { WatermarkingModule } from '../watermarking/watermarking.module';
 import {
   DocumentsInboxController,
   FoldersController,
@@ -9,7 +10,7 @@ import {
 import { DocumentsService } from './documents.service';
 
 @Module({
-  imports: [ActivityLogModule, NdaConsentModule],
+  imports: [ActivityLogModule, NdaConsentModule, WatermarkingModule],
   controllers: [
     FoldersController,
     MatterDocumentsController,

@@ -28,6 +28,7 @@ import { InvestorInvitesModule } from './features/investor-invites/investor-invi
 import { NdaConsentModule } from './features/nda-consent/nda-consent.module';
 import { ApiIntegrationModule } from './features/api-integration/api-integration.module';
 import { DealRoomModule } from './features/deal-room/deal-room.module';
+import { WatermarkingModule } from './features/watermarking/watermarking.module';
 import { StorageModule } from './core/storage/storage.module';
 
 @Module({
@@ -73,6 +74,7 @@ import { StorageModule } from './core/storage/storage.module';
     NdaConsentModule,
     ApiIntegrationModule,
     DealRoomModule,
+    WatermarkingModule,
   ],
 })
 export class AppModule {}

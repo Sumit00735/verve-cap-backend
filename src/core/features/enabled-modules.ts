@@ -23,6 +23,7 @@ export const enabledModules = {
   'investor-invites': true,
   'nda-consent': true,
   'deal-room': true,
+  watermarking: true,
 } as const;
 
 export type ModuleKey = keyof typeof enabledModules;
