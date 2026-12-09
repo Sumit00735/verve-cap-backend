@@ -16,5 +16,6 @@ import { DocumentsService } from './documents.service';
     DocumentsInboxController,
   ],
   providers: [DocumentsService],
+  exports: [DocumentsService],
 })
 export class DocumentsModule {}

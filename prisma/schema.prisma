@@ -184,6 +184,7 @@ model User {
   documentReviews     DocumentReview[]     @relation("DocumentReviewReviewer")
   matterInvitesCreated MatterInvitation[]  @relation("MatterInvitationInviter")
   ndaAcceptances       NdaAcceptance[]
+  folderPermissions    FolderPermission[]
 }
 
 model Company {
@@ -316,9 +317,25 @@ model Folder {
   parent    Folder?    @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
   children  Folder[]   @relation("FolderTree")
   documents Document[]
+  permissions FolderPermission[]
 
   @@index([matterId])
   @@index([parentId])
+}
+
+model FolderPermission {
+  id          String   @id @default(uuid())
+  folderId    String
+  userId      String
+  canView     Boolean  @default(true)
+  canDownload Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  folder Folder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([folderId, userId])
+  @@index([userId])
 }
 
 model Document {

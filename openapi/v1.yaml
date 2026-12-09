@@ -188,6 +188,29 @@ paths:
   /api/v1/matters/{matterId}/nda/accept:
     post:
       summary: Record immutable NDA acceptance for the active template
+  /api/v1/deal-room/matters:
+    get:
+      summary: Matters visible in the deal room for the signed-in user
+  /api/v1/deal-room/matters/{matterId}:
+    get:
+      summary: Deal-room overview for one matter
+  /api/v1/deal-room/matters/{matterId}/folders:
+    get:
+      summary: Folders permitted to the signed-in user
+  /api/v1/deal-room/matters/{matterId}/documents:
+    get:
+      summary: Documents in permitted folders
+  /api/v1/deal-room/matters/{matterId}/documents/{documentId}/download-url:
+    get:
+      summary: Short-lived download URL for a permitted document
+  /api/v1/deal-room/matters/{matterId}/grants:
+    get:
+      summary: Investor folder grants (owners)
+    put:
+      summary: Replace folder grants for an investor
+  /api/v1/deal-room/matters/{matterId}/activity:
+    get:
+      summary: Recent deal-room activity for owners and admins
   /api/v1/integrations/probe/status:
     get:
       summary: Probe42 connection status, last sync, and pending comprehensive updates

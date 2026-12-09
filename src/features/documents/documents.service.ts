@@ -9,6 +9,7 @@ import {
 import type { SessionUser } from '../../core/auth/auth.types';
 import { AppConfigService } from '../../core/config/config.service';
 import { AppException } from '../../core/errors/app.exception';
+import { FolderGrantService } from '../../core/matter-access/folder-grant.service';
 import { MatterPolicyService } from '../../core/matter-access/matter-policy.service';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import {
@@ -35,6 +36,7 @@ export class DocumentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly policy: MatterPolicyService,
+    private readonly folderGrants: FolderGrantService,
     private readonly storage: S3ObjectStorageService,
     private readonly config: AppConfigService,
     private readonly activity: ActivityLogService,
@@ -44,8 +46,15 @@ export class DocumentsService {
   async listFolders(actor: SessionUser, matterId: string) {
     await requireMatterView(this.policy, actor, matterId);
     await this.nda.assertProtectedContent(actor, matterId);
+    const allowed = await this.visibleFolderIds(actor, matterId);
+    if (allowed && allowed.size === 0) {
+      return { items: [] };
+    }
     const rows = await this.prisma.folder.findMany({
-      where: { matterId },
+      where: {
+        matterId,
+        ...(allowed ? { id: { in: [...allowed] } } : {}),
+      },
       orderBy: { name: 'asc' },
     });
     return { items: rows.map((row) => this.toFolder(row)) };
@@ -83,10 +92,20 @@ export class DocumentsService {
   ) {
     await requireMatterView(this.policy, actor, matterId);
     await this.nda.assertProtectedContent(actor, matterId);
+    const allowed = await this.visibleFolderIds(actor, matterId);
+    if (allowed && params.folderId && !allowed.has(params.folderId)) {
+      throw new AppException('not_found', 'Not found', 404);
+    }
+    if (allowed && allowed.size === 0) {
+      return { items: [], nextCursor: null, total: 0 };
+    }
     const where: Prisma.DocumentWhereInput = {
       matterId,
       ...(params.folderId ? { folderId: params.folderId } : {}),
       ...(params.requestId ? { requestId: params.requestId } : {}),
+      ...(allowed && !params.folderId
+        ? { folderId: { in: [...allowed] } }
+        : {}),
     };
     const [rows, total] = await Promise.all([
       this.prisma.document.findMany({
@@ -199,6 +218,7 @@ export class DocumentsService {
     if (!doc) {
       throw new AppException('not_found', 'Not found', 404);
     }
+    await this.assertFolderVisible(actor, matterId, doc.folderId);
     return this.toDocumentDetail(doc);
   }
 
@@ -425,6 +445,7 @@ export class DocumentsService {
     if (!doc) {
       throw new AppException('not_found', 'Not found', 404);
     }
+    await this.assertFolderVisible(actor, matterId, doc.folderId);
     const version = versionId
       ? await this.prisma.documentVersion.findFirst({
           where: { id: versionId, documentId },
@@ -440,6 +461,31 @@ export class DocumentsService {
       expiresInSeconds: signed.expiresInSeconds,
       versionId: version.id,
     };
+  }
+
+  private async visibleFolderIds(
+    actor: SessionUser,
+    matterId: string,
+  ): Promise<Set<string> | null> {
+    const membership = await this.policy.loadMembership(matterId, actor.id);
+    if (this.folderGrants.seesAllFolders(actor, membership)) {
+      return null;
+    }
+    return this.folderGrants.allowedFolderIds(matterId, actor.id);
+  }
+
+  private async assertFolderVisible(
+    actor: SessionUser,
+    matterId: string,
+    folderId: string | null,
+  ): Promise<void> {
+    const allowed = await this.visibleFolderIds(actor, matterId);
+    if (!allowed) {
+      return;
+    }
+    if (!folderId || !allowed.has(folderId)) {
+      throw new AppException('not_found', 'Not found', 404);
+    }
   }
 
   private async ensureMatterExists(matterId: string): Promise<void> {
