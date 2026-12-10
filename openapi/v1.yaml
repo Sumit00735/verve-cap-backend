@@ -232,12 +232,15 @@ paths:
   /api/v1/integrations/probe/directors/{dinOrPan}:
     get:
       summary: Director details and network from stored Probe payloads
+  /api/v1/app/workspace:
+    get:
+      summary: Workspace panel, matter roles, and nav keys for the signed-in user
   /api/v1/app/dashboard:
     get:
-      summary: User app overview
+      summary: Role-aware workspace overview with matters, requests, and documents
       responses:
         '200':
-          description: Company counts and recent records
+          description: Panel, nav keys, counts, recent matters and requests
   /api/v1/auth/forgot-password:
     post:
       summary: Request password reset
@@ -300,7 +303,7 @@ paths:
       summary: Start impersonating a user (admin only)
   /api/v1/admin/dashboard:
     get:
-      summary: Admin counts, 14-day trends, and recent activity
+      summary: Admin users, matters, requests, reviews, invites, trends, and recent activity
   /api/v1/admin/activity:
     get:
       summary: Activity log

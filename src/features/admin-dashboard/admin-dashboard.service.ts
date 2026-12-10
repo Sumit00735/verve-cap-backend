@@ -46,6 +46,11 @@ export class AdminDashboardService {
       recentUsers,
       recentCompanies,
       recentActivity,
+      totalMatters,
+      activeMatters,
+      openRequests,
+      pendingReviews,
+      pendingInvites,
     ] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.user.count({ where: { status: UserStatus.PENDING } }),
@@ -75,6 +80,23 @@ export class AdminDashboardService {
           actor: { select: { name: true, email: true } },
         },
       }),
+      this.prisma.matter.count(),
+      this.prisma.matter.count({
+        where: { status: { in: ['ACTIVE', 'UNDER_REVIEW'] } },
+      }),
+      this.prisma.ddRequest.count({
+        where: {
+          status: {
+            in: ['PENDING', 'SUBMITTED', 'CLARIFICATION_REQUIRED'],
+          },
+        },
+      }),
+      this.prisma.document.count({
+        where: { reviewStatus: { in: ['PENDING', 'IN_REVIEW'] } },
+      }),
+      this.prisma.matterInvitation.count({
+        where: { status: 'SENT' },
+      }),
     ]);
 
     return {
@@ -83,6 +105,11 @@ export class AdminDashboardService {
       activeUsers,
       adminUsers,
       totalCompanies,
+      totalMatters,
+      activeMatters,
+      openRequests,
+      pendingReviews,
+      pendingInvites,
       usersByStatus: statusGroups.map((row) => ({
         status: row.status,
         count: row._count._all,
