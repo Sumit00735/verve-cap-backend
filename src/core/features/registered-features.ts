@@ -8,6 +8,11 @@ export const registeredFeatures = [
     permissions: [],
   }),
   defineFeature({
+    key: 'auth-google',
+    dependsOn: ['auth-sessions'],
+    permissions: [],
+  }),
+  defineFeature({
     key: 'password-reset',
     dependsOn: ['auth-sessions'],
     permissions: [],

@@ -15,6 +15,7 @@ describe('FeatureRegistryService', () => {
       'health',
       'auth-registration',
       'auth-sessions',
+      'auth-google',
       'password-reset',
       'admin-users',
       'admin-dashboard',

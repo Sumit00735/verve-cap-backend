@@ -157,6 +157,7 @@ model User {
   company        String
   contact        String        @unique
   passwordHash   String
+  googleSub      String?       @unique
   status         UserStatus    @default(PENDING)
   role           UserRole      @default(USER)
   category       UserCategory  @default(INVESTOR_MARKET)
