@@ -1,6 +1,7 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import { Feature } from '../../core/features/feature.decorator';
 import { AppException } from '../../core/errors/app.exception';
+import { publicZodMessage } from '../../core/errors/public-message';
 import { AuthRegistrationService } from './auth-registration.service';
 import { registerSchema } from './dto/register.dto';
 import { sendVerificationSchema } from './dto/send-verification.dto';
@@ -43,7 +44,11 @@ export class AuthRegistrationController {
           400,
         );
       }
-      throw new AppException('bad_request', 'Invalid registration', 400);
+      throw new AppException(
+        'bad_request',
+        publicZodMessage(parsed.error.issues),
+        400,
+      );
     }
     return this.registration.register(parsed.data);
   }

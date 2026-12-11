@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { AppException } from './app.exception';
+import { publicErrorMessage } from './public-message';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -18,7 +19,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let code = 'internal_error';
-    let message = 'Something went wrong';
+    let message = 'Something went wrong. Please try again.';
 
     if (exception instanceof AppException) {
       status = exception.statusCode;
@@ -41,7 +42,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     void reply.status(status).send({
-      error: { code, message, requestId },
+      error: {
+        code,
+        message: publicErrorMessage(
+          message,
+          'Something went wrong. Please try again.',
+        ),
+        requestId,
+      },
     });
   }
 
