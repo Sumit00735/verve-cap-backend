@@ -44,6 +44,18 @@ paths:
       responses:
         '200':
           description: Session cookies set
+  /api/v1/auth/google/available:
+    get:
+      summary: Whether Google sign-in is configured
+      responses:
+        '200':
+          description: available true or false
+  /api/v1/auth/google:
+    get:
+      summary: Redirect to Google OAuth
+  /api/v1/auth/google/callback:
+    get:
+      summary: Google OAuth callback; sets session cookies and redirects to the app
   /api/v1/auth/logout:
     post:
       summary: Sign out

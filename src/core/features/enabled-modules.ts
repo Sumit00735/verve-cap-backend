@@ -4,6 +4,7 @@ export const enabledModules = {
 
   'auth-registration': true,
   'auth-sessions': true,
+  'auth-google': true,
   'password-reset': true,
 
   'admin-users': true,

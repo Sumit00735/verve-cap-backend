@@ -11,6 +11,7 @@ import { ActivityLogModule } from './features/activity-log/activity-log.module';
 import { AdminDashboardModule } from './features/admin-dashboard/admin-dashboard.module';
 import { AdminUsersModule } from './features/admin-users/admin-users.module';
 import { AuthRegistrationModule } from './features/auth-registration/auth-registration.module';
+import { AuthGoogleModule } from './features/auth-google/auth-google.module';
 import { AuthSessionsModule } from './features/auth-sessions/auth-sessions.module';
 import { NotificationsModule } from './features/notifications/notifications.module';
 import { CompaniesModule } from './features/companies/companies.module';
@@ -55,6 +56,7 @@ import { StorageModule } from './core/storage/storage.module';
     ActivityLogModule,
     AuthRegistrationModule,
     AuthSessionsModule,
+    AuthGoogleModule,
     PasswordResetModule,
     AdminUsersModule,
     AdminDashboardModule,

@@ -54,6 +54,10 @@ export const envSchema = z
     PROBE_API_KEY_HEADER: z.string().min(1).default('x-api-key'),
     PROBE_AES_KEY: z.string().min(1).optional(),
     PROBE_AES_IV: z.string().min(1).optional(),
+    GOOGLE_TRANSPORT: z.enum(['oauth', 'noop']).optional(),
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    GOOGLE_REDIRECT_URI: z.string().url().optional(),
   })
   .strict()
   .transform((data) => {
@@ -65,10 +69,18 @@ export const envSchema = z
       (data.NODE_ENV === 'test' || !data.PROBE_API_KEY
         ? ('noop' as const)
         : ('http' as const));
+    const googleTransport =
+      data.GOOGLE_TRANSPORT ??
+      (data.NODE_ENV === 'test' ||
+      !data.GOOGLE_CLIENT_ID ||
+      !data.GOOGLE_CLIENT_SECRET
+        ? ('noop' as const)
+        : ('oauth' as const));
     return {
       ...data,
       MAIL_TRANSPORT: mailTransport,
       PROBE_TRANSPORT: probeTransport,
+      GOOGLE_TRANSPORT: googleTransport,
     };
   });
 
@@ -105,6 +117,10 @@ const envKeys = [
   'PROBE_API_KEY_HEADER',
   'PROBE_AES_KEY',
   'PROBE_AES_IV',
+  'GOOGLE_TRANSPORT',
+  'GOOGLE_CLIENT_ID',
+  'GOOGLE_CLIENT_SECRET',
+  'GOOGLE_REDIRECT_URI',
 ] as const;
 
 export function pickEnv(
