@@ -1,6 +1,6 @@
 import { MatterRole, UserRole } from '@prisma/client';
 
-export type WorkspacePanel = 'operator' | 'reviewer' | 'investor';
+export type WorkspacePanel = 'operator' | 'reviewer' | 'legal' | 'investor';
 
 const OPERATOR_ROLES: ReadonlySet<MatterRole> = new Set([
   MatterRole.MATTER_OWNER,
@@ -8,21 +8,16 @@ const OPERATOR_ROLES: ReadonlySet<MatterRole> = new Set([
   MatterRole.COMPANY_USER,
 ]);
 
-const REVIEWER_ROLES: ReadonlySet<MatterRole> = new Set([
-  MatterRole.REVIEWER,
-  MatterRole.PROFESSIONAL_REVIEWER,
-]);
-
 export const OPERATOR_NAV_KEYS = [
   'user-dashboard',
-  'companies',
   'matters',
   'dd-requests',
   'documents',
   'document-review',
-  'investor-invites',
-  'nda-consent',
   'deal-room',
+  'nda-consent',
+  'investor-invites',
+  'companies',
   'api-integration',
   'profile',
 ] as const;
@@ -30,10 +25,19 @@ export const OPERATOR_NAV_KEYS = [
 export const REVIEWER_NAV_KEYS = [
   'user-dashboard',
   'matters',
-  'documents',
+  'dd-requests',
   'document-review',
+  'documents',
   'deal-room',
-  'nda-consent',
+  'profile',
+] as const;
+
+export const LEGAL_NAV_KEYS = [
+  'user-dashboard',
+  'document-review',
+  'matters',
+  'dd-requests',
+  'documents',
   'profile',
 ] as const;
 
@@ -54,7 +58,10 @@ export function resolveWorkspacePanel(
   if (matterRoles.some((role) => OPERATOR_ROLES.has(role))) {
     return 'operator';
   }
-  if (matterRoles.some((role) => REVIEWER_ROLES.has(role))) {
+  if (matterRoles.includes(MatterRole.PROFESSIONAL_REVIEWER)) {
+    return 'legal';
+  }
+  if (matterRoles.includes(MatterRole.REVIEWER)) {
     return 'reviewer';
   }
   if (
@@ -69,6 +76,9 @@ export function resolveWorkspacePanel(
 export function navKeysForPanel(panel: WorkspacePanel): string[] {
   if (panel === 'reviewer') {
     return [...REVIEWER_NAV_KEYS];
+  }
+  if (panel === 'legal') {
+    return [...LEGAL_NAV_KEYS];
   }
   if (panel === 'investor') {
     return [...INVESTOR_NAV_KEYS];
