@@ -9,6 +9,7 @@ import {
   SyncRunType,
 } from '@prisma/client';
 import type { SessionUser } from '../../core/auth/auth.types';
+import { AppConfigService } from '../../core/config/config.service';
 import { AppException } from '../../core/errors/app.exception';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { RedisService } from '../../core/redis/redis.service';
@@ -69,11 +70,35 @@ export class ProbeService {
     private readonly redis: RedisService,
     private readonly storage: S3ObjectStorageService,
     private readonly activity: ActivityLogService,
+    private readonly config: AppConfigService,
     @Inject(PROBE_PORT) private readonly probe: ProbePort,
   ) {}
 
   async status() {
     const connection = await this.ensureConnection();
+    if (!this.config.probeConfigured) {
+      if (connection.status !== ApiConnectionStatus.DISABLED) {
+        await this.prisma.apiConnection.update({
+          where: { id: connection.id },
+          data: {
+            status: ApiConnectionStatus.DISABLED,
+            lastError: 'API key not configured',
+          },
+        });
+      }
+      const recordCount = await this.prisma.externalRecord.count({
+        where: { connectionId: connection.id },
+      });
+      return {
+        sourceKey: SOURCE_KEY,
+        status: ApiConnectionStatus.DISABLED,
+        lastSyncAt: null,
+        lastError: 'API key not configured',
+        recordCount,
+        lastRun: null,
+        pendingUpdates: [],
+      };
+    }
     const pendingJobs = await this.prisma.probeUpdateJob.findMany({
       where: { connectionId: connection.id, status: ProbeUpdateJobStatus.REQUESTED },
       orderBy: { createdAt: 'desc' },
@@ -114,6 +139,13 @@ export class ProbeService {
   }
 
   async search(actor: SessionUser, query: string) {
+    if (!this.config.probeConfigured) {
+      throw new AppException(
+        'probe_unavailable',
+        'Probe API key is not configured',
+        503,
+      );
+    }
     const hits = await this.probe.searchEntities(query);
     const connection = await this.ensureConnection();
     await this.upsertRecord({
@@ -295,6 +327,9 @@ export class ProbeService {
   }
 
   async runDailyStatus(): Promise<number> {
+    if (!this.config.probeConfigured) {
+      return 0;
+    }
     const locked = await this.redis.setIfNotExists(
       'probe:lock:daily',
       '1',
@@ -354,6 +389,9 @@ export class ProbeService {
   }
 
   async pollUpdateJobs(): Promise<number> {
+    if (!this.config.probeConfigured) {
+      return 0;
+    }
     const locked = await this.redis.setIfNotExists('probe:lock:poll', '1', 600);
     if (!locked) {
       return 0;

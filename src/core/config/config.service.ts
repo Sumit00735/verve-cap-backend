@@ -41,6 +41,12 @@ export class AppConfigService {
     };
   }
 
+  get probeConfigured(): boolean {
+    return (
+      this.env.PROBE_TRANSPORT === 'http' && Boolean(this.env.PROBE_API_KEY)
+    );
+  }
+
   get enabledFeatures(): string[] {
     const raw = this.env.FEATURES_ENABLED;
     if (!raw?.trim()) {

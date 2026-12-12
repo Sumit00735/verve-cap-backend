@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { UserRole, UserStatus } from '@prisma/client';
+import { AppConfigService } from '../../core/config/config.service';
 import { PrismaService } from '../../core/prisma/prisma.service';
 
 const TREND_DAYS = 14;
@@ -28,7 +29,10 @@ function fillDailyCounts(rows: { createdAt: Date }[], days: number): { date: str
 
 @Injectable()
 export class AdminDashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: AppConfigService,
+  ) {}
 
   async summary() {
     const since = new Date();
@@ -170,9 +174,15 @@ export class AdminDashboardService {
       })),
       apiSync: {
         sourceKey: 'PROBE42',
-        status: probeConnection?.status ?? 'DISABLED',
-        lastSyncAt: probeConnection?.lastSyncAt?.toISOString() ?? null,
-        lastError: probeConnection?.lastError ?? null,
+        status: this.config.probeConfigured
+          ? (probeConnection?.status ?? 'DISABLED')
+          : 'DISABLED',
+        lastSyncAt: this.config.probeConfigured
+          ? (probeConnection?.lastSyncAt?.toISOString() ?? null)
+          : null,
+        lastError: this.config.probeConfigured
+          ? (probeConnection?.lastError ?? null)
+          : 'API key not configured',
         recordCount: externalRecordCount,
       },
     };

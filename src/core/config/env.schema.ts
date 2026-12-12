@@ -65,10 +65,9 @@ export const envSchema = z
       data.MAIL_TRANSPORT ??
       (data.NODE_ENV === 'test' ? ('noop' as const) : ('smtp' as const));
     const probeTransport =
-      data.PROBE_TRANSPORT ??
-      (data.NODE_ENV === 'test' || !data.PROBE_API_KEY
+      data.NODE_ENV === 'test' || !data.PROBE_API_KEY
         ? ('noop' as const)
-        : ('http' as const));
+        : (data.PROBE_TRANSPORT ?? ('http' as const));
     const googleTransport =
       data.GOOGLE_TRANSPORT ??
       (data.NODE_ENV === 'test' ||

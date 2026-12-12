@@ -34,6 +34,9 @@ export class ProbeWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   private async tick(): Promise<void> {
+    if (!this.config.probeConfigured) {
+      return;
+    }
     const ist = new Date(Date.now() + 330 * 60 * 1000);
     const dateKey = ist.toISOString().slice(0, 10);
     if (ist.getUTCHours() === 1 && this.lastDailyDate !== dateKey) {
