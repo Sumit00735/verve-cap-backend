@@ -51,6 +51,10 @@ export class AdminDashboardService {
       openRequests,
       pendingReviews,
       pendingInvites,
+      matterStatusGroups,
+      recentMatters,
+      probeConnection,
+      externalRecordCount,
     ] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.user.count({ where: { status: UserStatus.PENDING } }),
@@ -97,6 +101,31 @@ export class AdminDashboardService {
       this.prisma.matterInvitation.count({
         where: { status: 'SENT' },
       }),
+      this.prisma.matter.groupBy({
+        by: ['status'],
+        _count: { _all: true },
+      }),
+      this.prisma.matter.findMany({
+        take: 8,
+        orderBy: { updatedAt: 'desc' },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          updatedAt: true,
+          company: { select: { id: true, name: true } },
+          owner: { select: { id: true, name: true } },
+        },
+      }),
+      this.prisma.apiConnection.findUnique({
+        where: { sourceKey: 'PROBE42' },
+        select: {
+          status: true,
+          lastSyncAt: true,
+          lastError: true,
+        },
+      }),
+      this.prisma.externalRecord.count(),
     ]);
 
     return {
@@ -127,6 +156,25 @@ export class AdminDashboardService {
         createdAt: row.createdAt.toISOString(),
         actorName: row.actor?.name ?? row.actor?.email ?? 'System',
       })),
+      mattersByStatus: matterStatusGroups.map((row) => ({
+        status: row.status,
+        count: row._count._all,
+      })),
+      recentMatters: recentMatters.map((row) => ({
+        id: row.id,
+        name: row.name,
+        status: row.status,
+        company: row.company,
+        ownerName: row.owner.name,
+        updatedAt: row.updatedAt.toISOString(),
+      })),
+      apiSync: {
+        sourceKey: 'PROBE42',
+        status: probeConnection?.status ?? 'DISABLED',
+        lastSyncAt: probeConnection?.lastSyncAt?.toISOString() ?? null,
+        lastError: probeConnection?.lastError ?? null,
+        recordCount: externalRecordCount,
+      },
     };
   }
 }

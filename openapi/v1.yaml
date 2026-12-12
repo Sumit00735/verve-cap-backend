@@ -315,7 +315,7 @@ paths:
       summary: Start impersonating a user (admin only)
   /api/v1/admin/dashboard:
     get:
-      summary: Admin users, matters, requests, reviews, invites, trends, and recent activity
+      summary: Admin KPIs, matters by status, Probe sync, recent matters, and recent activity
   /api/v1/admin/activity:
     get:
       summary: Activity log

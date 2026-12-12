@@ -23,6 +23,10 @@ const listSchema = z
   .object({
     limit: z.coerce.number().int().min(1).max(100).default(20),
     cursor: z.string().uuid().optional(),
+    q: z.string().trim().max(120).optional(),
+    status: z
+      .enum(['DRAFT', 'ACTIVE', 'UNDER_REVIEW', 'COMPLETED', 'ARCHIVED'])
+      .optional(),
   })
   .strict();
 

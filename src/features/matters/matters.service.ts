@@ -17,8 +17,16 @@ export class MattersService {
     private readonly activity: ActivityLogService,
   ) {}
 
-  async list(actor: SessionUser, params: { limit: number; cursor?: string }) {
-    const where: Prisma.MatterWhereInput =
+  async list(
+    actor: SessionUser,
+    params: {
+      limit: number;
+      cursor?: string;
+      q?: string;
+      status?: MatterStatus;
+    },
+  ) {
+    const scope: Prisma.MatterWhereInput =
       actor.role === UserRole.ADMIN
         ? {}
         : {
@@ -29,6 +37,20 @@ export class MattersService {
               },
             },
           };
+    const search = params.q?.trim();
+    const where: Prisma.MatterWhereInput = {
+      ...scope,
+      ...(params.status ? { status: params.status } : {}),
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' } },
+              { reference: { contains: search, mode: 'insensitive' } },
+              { company: { name: { contains: search, mode: 'insensitive' } } },
+            ],
+          }
+        : {}),
+    };
 
     const [rows, total] = await Promise.all([
       this.prisma.matter.findMany({
@@ -40,6 +62,7 @@ export class MattersService {
           : undefined),
         include: {
           company: { select: { id: true, name: true } },
+          owner: { select: { id: true, name: true } },
         },
       }),
       this.prisma.matter.count({ where }),
@@ -207,6 +230,7 @@ export class MattersService {
       reference: string | null;
       updatedAt: Date;
       company: { id: string; name: string };
+      owner: { id: string; name: string };
     },
   ) {
     return {
@@ -215,6 +239,7 @@ export class MattersService {
       status: row.status,
       reference: row.reference,
       company: row.company,
+      owner: row.owner,
       updatedAt: row.updatedAt.toISOString(),
     };
   }
