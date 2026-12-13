@@ -3,13 +3,16 @@ import { AppConfigService } from '../../core/config/config.service';
 import { AppException } from '../../core/errors/app.exception';
 import type { ProbePort } from './probe.port';
 import {
-  asArray,
   asRecord,
   decodePdfBase64,
   maybeDecryptProbeBody,
   pickString,
   unwrapProbePayload,
 } from './probe-payload';
+import {
+  parseProbeSearchHits,
+  probeNameSearchQuery,
+} from './probe-search';
 import type {
   ProbeEntityKind,
   ProbePdfResult,
@@ -22,60 +25,27 @@ export class ProbeHttpAdapter implements ProbePort {
   constructor(private readonly config: AppConfigService) {}
 
   async searchEntities(name: string): Promise<ProbeSearchHit[]> {
-    let raw: unknown;
-    try {
-      raw = await this.requestJson('GET', this.proPath('/entities'), {
-        name: name.trim(),
-      });
-    } catch (error) {
-      if (
-        error instanceof AppException &&
-        error.code === 'probe_entity_unavailable'
-      ) {
-        return [];
+    const query = probeNameSearchQuery(name);
+    const paths = [this.proPath('/entities'), this.proPath('/companies')];
+    for (const path of paths) {
+      let raw: unknown;
+      try {
+        raw = await this.requestJson('GET', path, query);
+      } catch (error) {
+        if (
+          error instanceof AppException &&
+          error.code === 'probe_entity_unavailable'
+        ) {
+          continue;
+        }
+        throw error;
       }
-      throw error;
+      const hits = parseProbeSearchHits(unwrapProbePayload(raw));
+      if (hits.length > 0) {
+        return hits;
+      }
     }
-    const payload = unwrapProbePayload(raw);
-    const entities = asRecord(payload.entities) ?? payload;
-    const companies = asArray(entities.companies);
-    const llps = asArray(entities.llps);
-    const hits: ProbeSearchHit[] = [];
-    for (const row of companies) {
-      const rec = asRecord(row);
-      if (!rec) {
-        continue;
-      }
-      const identifier = pickString(rec, ['cin', 'CIN']);
-      const legalName = pickString(rec, ['legal_name', 'legalName', 'name']);
-      if (!identifier || !legalName) {
-        continue;
-      }
-      hits.push({
-        kind: 'COMPANY',
-        legalName,
-        identifier,
-        status: pickString(rec, ['status', 'efiling_status']),
-      });
-    }
-    for (const row of llps) {
-      const rec = asRecord(row);
-      if (!rec) {
-        continue;
-      }
-      const identifier = pickString(rec, ['llpin', 'LLPIN']);
-      const legalName = pickString(rec, ['legal_name', 'legalName', 'name']);
-      if (!identifier || !legalName) {
-        continue;
-      }
-      hits.push({
-        kind: 'LLP',
-        legalName,
-        identifier,
-        status: pickString(rec, ['status', 'efiling_status']),
-      });
-    }
-    return hits;
+    return [];
   }
 
   getDataStatus(kind: ProbeEntityKind, identifier: string) {
