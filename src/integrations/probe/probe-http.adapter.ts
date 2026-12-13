@@ -284,6 +284,13 @@ export class ProbeHttpAdapter implements ProbePort {
       headers,
     });
     if (!response.ok) {
+      if (response.status === 403 || response.status === 401) {
+        throw new AppException(
+          'probe_forbidden',
+          `Probe rejected the request (${response.status}). Verify PROBE_API_KEY, use sandbox key with probe_pro_sandbox (production key with probe_pro), and confirm the key is active in the Probe42 portal.`,
+          503,
+        );
+      }
       const code =
         response.status === 404
           ? 'probe_entity_unavailable'

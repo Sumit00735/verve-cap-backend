@@ -64,10 +64,6 @@ export const envSchema = z
     const mailTransport =
       data.MAIL_TRANSPORT ??
       (data.NODE_ENV === 'test' ? ('noop' as const) : ('smtp' as const));
-    const probeTransport =
-      data.NODE_ENV === 'test' || !data.PROBE_API_KEY
-        ? ('noop' as const)
-        : (data.PROBE_TRANSPORT ?? ('http' as const));
     const googleTransport =
       data.GOOGLE_TRANSPORT ??
       (data.NODE_ENV === 'test' ||
@@ -75,10 +71,15 @@ export const envSchema = z
       !data.GOOGLE_CLIENT_SECRET
         ? ('noop' as const)
         : ('oauth' as const));
+    const probeApiKey = data.PROBE_API_KEY?.trim() || undefined;
     return {
       ...data,
+      PROBE_API_KEY: probeApiKey,
       MAIL_TRANSPORT: mailTransport,
-      PROBE_TRANSPORT: probeTransport,
+      PROBE_TRANSPORT:
+        data.NODE_ENV === 'test' || !probeApiKey
+          ? ('noop' as const)
+          : (data.PROBE_TRANSPORT ?? ('http' as const)),
       GOOGLE_TRANSPORT: googleTransport,
     };
   });
