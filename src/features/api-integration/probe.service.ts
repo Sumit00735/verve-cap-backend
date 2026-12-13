@@ -75,7 +75,21 @@ export class ProbeService {
   ) {}
 
   async status() {
-    const connection = await this.ensureConnection();
+    let connection = await this.ensureConnection();
+    if (this.config.probeConfigured) {
+      const staleUnconfigured =
+        connection.status === ApiConnectionStatus.DISABLED ||
+        connection.lastError === 'API key not configured';
+      if (staleUnconfigured) {
+        connection = await this.prisma.apiConnection.update({
+          where: { id: connection.id },
+          data: {
+            status: ApiConnectionStatus.CONNECTED,
+            lastError: null,
+          },
+        });
+      }
+    }
     if (!this.config.probeConfigured) {
       if (connection.status !== ApiConnectionStatus.DISABLED) {
         await this.prisma.apiConnection.update({
