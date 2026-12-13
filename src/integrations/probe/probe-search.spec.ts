@@ -3,7 +3,8 @@ import { parseProbeSearchHits, probeNameSearchQuery } from './probe-search';
 describe('probe search helpers', () => {
   it('builds nameStartsWith filters query', () => {
     expect(probeNameSearchQuery('Wipro')).toEqual({
-      filters: '{"nameStartsWith":"Wipro"}',
+      filters:
+        '{"nameStartsWith":"Wipro","entityType":["company","llp"]}',
       limit: '25',
     });
   });

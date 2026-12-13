@@ -26,26 +26,19 @@ export class ProbeHttpAdapter implements ProbePort {
 
   async searchEntities(name: string): Promise<ProbeSearchHit[]> {
     const query = probeNameSearchQuery(name);
-    const paths = [this.proPath('/entities'), this.proPath('/companies')];
-    for (const path of paths) {
-      let raw: unknown;
-      try {
-        raw = await this.requestJson('GET', path, query);
-      } catch (error) {
-        if (
-          error instanceof AppException &&
-          error.code === 'probe_entity_unavailable'
-        ) {
-          continue;
-        }
-        throw error;
+    let raw: unknown;
+    try {
+      raw = await this.requestJson('GET', this.proPath('/entities/'), query);
+    } catch (error) {
+      if (
+        error instanceof AppException &&
+        error.code === 'probe_entity_unavailable'
+      ) {
+        return [];
       }
-      const hits = parseProbeSearchHits(unwrapProbePayload(raw));
-      if (hits.length > 0) {
-        return hits;
-      }
+      throw error;
     }
-    return [];
+    return parseProbeSearchHits(unwrapProbePayload(raw));
   }
 
   getDataStatus(kind: ProbeEntityKind, identifier: string) {
@@ -276,9 +269,12 @@ export class ProbeHttpAdapter implements ProbePort {
       }
     }
     const headers = new Headers({
-      accept: 'application/json',
+      Accept: 'application/json',
       [this.config.env.PROBE_API_KEY_HEADER]: key,
     });
+    if (this.config.env.PROBE_API_VERSION) {
+      headers.set('x-api-version', this.config.env.PROBE_API_VERSION);
+    }
     const response = await fetch(url, {
       method,
       headers,

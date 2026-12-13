@@ -4,7 +4,10 @@ import type { ProbeSearchHit } from './probe.types';
 export function probeNameSearchQuery(name: string): Record<string, string> {
   const term = name.trim();
   return {
-    filters: JSON.stringify({ nameStartsWith: term }),
+    filters: JSON.stringify({
+      nameStartsWith: term,
+      entityType: ['company', 'llp'],
+    }),
     limit: '25',
   };
 }
