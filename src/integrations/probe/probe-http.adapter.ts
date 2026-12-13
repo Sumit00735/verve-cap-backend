@@ -22,11 +22,21 @@ export class ProbeHttpAdapter implements ProbePort {
   constructor(private readonly config: AppConfigService) {}
 
   async searchEntities(name: string): Promise<ProbeSearchHit[]> {
-    const payload = unwrapProbePayload(
-      await this.requestJson('GET', this.proPath('/entities'), {
+    let raw: unknown;
+    try {
+      raw = await this.requestJson('GET', this.proPath('/entities'), {
         name: name.trim(),
-      }),
-    );
+      });
+    } catch (error) {
+      if (
+        error instanceof AppException &&
+        error.code === 'probe_entity_unavailable'
+      ) {
+        return [];
+      }
+      throw error;
+    }
+    const payload = unwrapProbePayload(raw);
     const entities = asRecord(payload.entities) ?? payload;
     const companies = asArray(entities.companies);
     const llps = asArray(entities.llps);
