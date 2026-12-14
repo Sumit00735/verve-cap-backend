@@ -122,9 +122,9 @@ export class AuthGoogleService {
         return this.appUrl('/register/pending');
       }
       if (user.role === 'ADMIN') {
-        return this.appUrl('/admin');
+        return this.appUrl('/admin?welcome=1');
       }
-      return this.appUrl('/app');
+      return this.appUrl('/app?welcome=1');
     } catch (error) {
       if (error instanceof AppException && error.code === 'account_blocked') {
         return this.appUrl('/sign-in?error=account_blocked');
