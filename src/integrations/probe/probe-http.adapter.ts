@@ -9,6 +9,7 @@ import {
   pickString,
   unwrapProbePayload,
 } from './probe-payload';
+import { probeCatalogMissMessage } from './probe-catalog-miss';
 import {
   parseProbeSearchHits,
   probeNameSearchQuery,
@@ -289,7 +290,10 @@ export class ProbeHttpAdapter implements ProbePort {
           503,
         );
       }
-      if (response.status === 404) {
+      if (
+        response.status === 404 ||
+        (response.status === 400 && upstream && probeCatalogMissMessage(upstream))
+      ) {
         throw new AppException(
           'probe_entity_unavailable',
           upstream ??

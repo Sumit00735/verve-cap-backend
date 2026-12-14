@@ -19,6 +19,7 @@ import { ActivityLogService } from '../activity-log/activity-log.service';
 import type { ProbePort } from '../../integrations/probe/probe.port';
 import { PROBE_PORT } from '../../integrations/probe/probe.port';
 import type { ProbeEntityKind, ProbePdfResult } from '../../integrations/probe/probe.types';
+import { isProbeEntityCatalogMiss } from '../../integrations/probe/probe-catalog-miss';
 import { isProbeTrackableIdentifier } from '../../integrations/probe/probe-identifier';
 import { asRecord, pickString } from '../../integrations/probe/probe-payload';
 import { ProbeCacheService } from './probe-cache.service';
@@ -377,10 +378,7 @@ export class ProbeService {
           await this.syncEntity(item.kind, item.id, { forceStatus: true });
           count += 1;
         } catch (error) {
-          if (
-            error instanceof AppException &&
-            error.code === 'probe_entity_unavailable'
-          ) {
+          if (isProbeEntityCatalogMiss(error)) {
             skipped += 1;
             continue;
           }
@@ -405,7 +403,7 @@ export class ProbeService {
         data: {
           status: ApiConnectionStatus.CONNECTED,
           lastSyncAt: new Date(),
-          lastError: summary,
+          lastError: skipped > 0 ? summary : null,
         },
       });
       return count;
