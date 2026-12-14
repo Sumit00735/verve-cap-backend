@@ -1,0 +1,3 @@
+#!/bin/sh
+# Remove Cursor agent trailers (Co-authored-by cursoragent@cursor.com, Made-with: Cursor).
+grep -viE 'cursoragent@cursor\.com|^(co-authored-by:.*cursor|made-with: cursor)' "$1" > "$1.tmp" && mv "$1.tmp" "$1"

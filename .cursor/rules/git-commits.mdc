@@ -1,0 +1,8 @@
+---
+description: Git commits must not attribute Cursor
+alwaysApply: true
+---
+
+- Never add `Co-authored-by`, `Made-with: Cursor`, or `cursoragent@cursor.com` to commit messages.
+- Use plain `git commit -m "title" -m "body"` only; do not rely on Cursor-injected co-author trailers.
+- Repository `.githooks/commit-msg` strips agent trailers; ensure `git config core.hooksPath .githooks` is set locally.
