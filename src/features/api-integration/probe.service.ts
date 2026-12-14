@@ -22,6 +22,7 @@ import type { ProbeEntityKind, ProbePdfResult } from '../../integrations/probe/p
 import { isProbeEntityCatalogMiss } from '../../integrations/probe/probe-catalog-miss';
 import { isProbeTrackableIdentifier } from '../../integrations/probe/probe-identifier';
 import { asRecord, pickString } from '../../integrations/probe/probe-payload';
+import { isProbeRecordFresh } from './probe-cache-policy';
 import { ProbeCacheService } from './probe-cache.service';
 import {
   buildCompanySections,
@@ -170,17 +171,18 @@ export class ProbeService {
         503,
       );
     }
-    const hits = await this.probe.searchEntities(query);
-    const connection = await this.ensureConnection();
-    await this.upsertRecord({
-      connectionId: connection.id,
-      entityType: ProbeEntityType.COMPANY,
-      externalId: query.trim().toUpperCase(),
-      endpointKey: ProbeEndpointKey.SEARCH,
-      payload: { hits },
-      sourceUpdatedAt: null,
-    });
-    for (const hit of hits) {
+    const queryKey = query.trim().toUpperCase().slice(0, 200);
+    const entityType = ProbeEntityType.COMPANY;
+    const hits = await this.readThrough(
+      ProbeEndpointKey.SEARCH,
+      entityType,
+      queryKey,
+      () => this.probe.searchEntities(query),
+    );
+    const hitList = Array.isArray(hits.hits)
+      ? (hits.hits as Awaited<ReturnType<ProbePort['searchEntities']>>)
+      : [];
+    for (const hit of hitList) {
       if (hit.kind === 'COMPANY') {
         await this.linkCompany(hit.legalName, hit.identifier);
       }
@@ -191,7 +193,7 @@ export class ProbeService {
       targetType: 'probe_search',
       detail: query,
     });
-    return { items: hits };
+    return { items: hitList };
   }
 
   async getEntity(
@@ -202,8 +204,10 @@ export class ProbeService {
   ) {
     const id = normalizeIdentifier(identifier);
     const entityType = this.toPrismaType(kind);
+    const refresh = Boolean(options.refresh);
     const workflow = await this.syncEntity(kind, id, {
-      forceStatus: Boolean(options.refresh),
+      forceStatus: refresh,
+      forcePayload: refresh,
     });
     const dataStatus = await this.readStored(ProbeEndpointKey.DATASTATUS, entityType, id);
     const base = await this.readStored(ProbeEndpointKey.BASE, entityType, id);
@@ -242,6 +246,7 @@ export class ProbeService {
       identifier: id,
       workflow,
       dataStatus: asRecord(dataStatus?.payload) ?? null,
+      servedFromCache: workflow.reason === 'cached',
       lastFetchedAt: comprehensive?.fetchedAt.toISOString() ?? base?.fetchedAt.toISOString() ?? null,
       sourceUpdatedAt:
         comprehensive?.sourceUpdatedAt?.toISOString() ??
@@ -268,7 +273,11 @@ export class ProbeService {
 
   async refresh(actor: SessionUser, kind: ProbeEntityKind, identifier: string) {
     const id = normalizeIdentifier(identifier);
-    const workflow = await this.syncEntity(kind, id, { forceStatus: true });
+    await this.invalidateEntityCaches(kind, id);
+    const workflow = await this.syncEntity(kind, id, {
+      forceStatus: true,
+      forcePayload: true,
+    });
     await this.activity.record({
       actorId: actor.id,
       action: 'probe.fetch',
@@ -462,8 +471,9 @@ export class ProbeService {
         data: { lastPolledAt: new Date(), status: result.status },
       });
       if (result.status === 'FULFILLED') {
-        await this.fetchComprehensive(kind, job.externalId);
-        await this.fetchBase(kind, job.externalId);
+        await this.invalidateEntityCaches(kind, job.externalId);
+        await this.fetchComprehensive(kind, job.externalId, { forceRefresh: true });
+        await this.fetchBase(kind, job.externalId, { forceRefresh: true });
         fulfilled += 1;
         await this.activity.record({
           action: 'probe.update.fulfilled',
@@ -479,16 +489,18 @@ export class ProbeService {
   async syncEntity(
     kind: ProbeEntityKind,
     identifier: string,
-    options: { forceStatus?: boolean },
+    options: { forceStatus?: boolean; forcePayload?: boolean } = {},
   ) {
     const id = normalizeIdentifier(identifier);
     const entityType = this.toPrismaType(kind);
+    const forceStatus = options.forceStatus ?? false;
+    const forcePayload = options.forcePayload ?? false;
     const dataStatus = await this.readThrough(
       ProbeEndpointKey.DATASTATUS,
       entityType,
       id,
       () => this.probe.getDataStatus(kind, id),
-      options.forceStatus,
+      { forceRefresh: forceStatus },
     );
     const lastDetails = extractLastDetailsUpdated(dataStatus);
     if (shouldRequestComprehensiveUpdate(lastDetails)) {
@@ -530,26 +542,71 @@ export class ProbeService {
       };
     }
 
-    await this.fetchBase(kind, id);
-    await this.fetchComprehensive(kind, id);
+    if (!forcePayload) {
+      const baseStored = await this.readStored(ProbeEndpointKey.BASE, entityType, id);
+      const comprehensiveStored = await this.readStored(
+        ProbeEndpointKey.COMPREHENSIVE,
+        entityType,
+        id,
+      );
+      if (
+        baseStored &&
+        comprehensiveStored &&
+        this.isStoredFresh(baseStored, ProbeEndpointKey.BASE) &&
+        this.isStoredFresh(comprehensiveStored, ProbeEndpointKey.COMPREHENSIVE)
+      ) {
+        await this.cache.setJson(
+          ProbeEndpointKey.BASE,
+          entityType,
+          id,
+          asRecord(baseStored.payload) ?? {},
+        );
+        await this.cache.setJson(
+          ProbeEndpointKey.COMPREHENSIVE,
+          entityType,
+          id,
+          asRecord(comprehensiveStored.payload) ?? {},
+        );
+        return {
+          pending: false as const,
+          requestId: null,
+          reason: 'cached' as const,
+        };
+      }
+    }
+
+    await this.fetchBase(kind, id, { forceRefresh: forcePayload });
+    await this.fetchComprehensive(kind, id, { forceRefresh: forcePayload });
     return { pending: false as const, requestId: null, reason: 'fresh' as const };
   }
 
-  private async fetchBase(kind: ProbeEntityKind, id: string) {
+  private async fetchBase(
+    kind: ProbeEntityKind,
+    id: string,
+    options: { forceRefresh?: boolean } = {},
+  ) {
     const entityType = this.toPrismaType(kind);
-    return this.readThrough(ProbeEndpointKey.BASE, entityType, id, () =>
-      this.probe.getBaseDetails(kind, id),
+    return this.readThrough(
+      ProbeEndpointKey.BASE,
+      entityType,
+      id,
+      () => this.probe.getBaseDetails(kind, id),
+      options,
     );
   }
 
-  private async fetchComprehensive(kind: ProbeEntityKind, id: string) {
+  private async fetchComprehensive(
+    kind: ProbeEntityKind,
+    id: string,
+    options: { forceRefresh?: boolean } = {},
+  ) {
     const entityType = this.toPrismaType(kind);
     const payload = await this.readThrough(
       ProbeEndpointKey.COMPREHENSIVE,
       entityType,
       id,
       () => this.probe.getComprehensiveDetails(kind, id),
-      true,
+      options,
     );
     if (kind === 'COMPANY') {
       const company = asRecord(payload.company) ?? payload;
@@ -562,14 +619,41 @@ export class ProbeService {
     return payload;
   }
 
+  private probeTtlHours(): number {
+    return this.config.env.PROBE_CACHE_TTL_HOURS;
+  }
+
+  private isStoredFresh(
+    stored: { fetchedAt: Date },
+    endpoint: ProbeEndpointKey,
+  ): boolean {
+    return isProbeRecordFresh(stored.fetchedAt, endpoint, this.probeTtlHours());
+  }
+
+  private async invalidateEntityCaches(
+    kind: ProbeEntityKind,
+    id: string,
+  ): Promise<void> {
+    const entityType = this.toPrismaType(kind);
+    const endpoints = [
+      ProbeEndpointKey.DATASTATUS,
+      ProbeEndpointKey.BASE,
+      ProbeEndpointKey.COMPREHENSIVE,
+    ];
+    await Promise.all(
+      endpoints.map((endpoint) => this.cache.invalidate(endpoint, entityType, id)),
+    );
+  }
+
   private async readThrough(
     endpoint: ProbeEndpointKey,
     entityType: ProbeEntityType,
     id: string,
     loader: () => Promise<Record<string, unknown>>,
-    bypassCache = false,
+    options: { forceRefresh?: boolean } = {},
   ): Promise<Record<string, unknown>> {
-    if (!bypassCache) {
+    const forceRefresh = options.forceRefresh ?? false;
+    if (!forceRefresh) {
       const cached = await this.cache.getJson<Record<string, unknown>>(
         endpoint,
         entityType,
@@ -579,13 +663,17 @@ export class ProbeService {
         return cached;
       }
       const stored = await this.readStored(endpoint, entityType, id);
-      if (stored) {
+      if (stored && this.isStoredFresh(stored, endpoint)) {
         const payload = asRecord(stored.payload) ?? {};
         await this.cache.setJson(endpoint, entityType, id, payload);
         return payload;
       }
     }
-    const payload = await loader();
+    const raw = await loader();
+    const payload =
+      endpoint === ProbeEndpointKey.SEARCH
+        ? { hits: raw }
+        : raw;
     const connection = await this.ensureConnection();
     await this.upsertRecord({
       connectionId: connection.id,
@@ -593,12 +681,18 @@ export class ProbeService {
       externalId: id,
       endpointKey: endpoint,
       payload,
-      sourceUpdatedAt: parseProbeDate(
-        extractLastUpdated(payload) ?? extractLastDetailsUpdated(payload),
-      ),
+      sourceUpdatedAt:
+        endpoint === ProbeEndpointKey.SEARCH
+          ? null
+          : parseProbeDate(
+              extractLastUpdated(payload) ?? extractLastDetailsUpdated(payload),
+            ),
     });
     await this.cache.setJson(endpoint, entityType, id, payload);
-    return payload;
+    if (endpoint === ProbeEndpointKey.SEARCH) {
+      return payload;
+    }
+    return raw;
   }
 
   private async readStored(

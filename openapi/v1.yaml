@@ -234,10 +234,10 @@ paths:
       summary: Search Probe entities by company or LLP legal name
   /api/v1/integrations/probe/entities/{type}/{id}:
     get:
-      summary: Stored Probe base, comprehensive, and data-status view for a company, LLP, or P&P
+      summary: Probe entity view (Postgres + Redis cache; external calls at most once per PROBE_CACHE_TTL_HOURS per endpoint unless refresh)
   /api/v1/integrations/probe/entities/{type}/{id}/refresh:
     post:
-      summary: Re-run Data Status then Comprehensive per Probe update workflow
+      summary: Invalidate cache and force Data Status, base, and comprehensive fetches (update workflow still applies)
   /api/v1/integrations/probe/entities/{type}/{id}/documents:
     get:
       summary: Signed download URL for a cached Probe PDF

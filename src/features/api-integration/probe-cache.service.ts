@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { ProbeEndpointKey } from '@prisma/client';
+import { AppConfigService } from '../../core/config/config.service';
 import { RedisService } from '../../core/redis/redis.service';
-
-const TTL_SECONDS = 24 * 60 * 60;
+import { probeEndpointTtlMs } from './probe-cache-policy';
 
 @Injectable()
 export class ProbeCacheService {
-  constructor(private readonly redis: RedisService) {}
+  constructor(
+    private readonly redis: RedisService,
+    private readonly config: AppConfigService,
+  ) {}
 
   key(endpoint: string, entityType: string, id: string): string {
     return `probe:${endpoint}:${entityType}:${id.toUpperCase()}`;
@@ -28,16 +32,20 @@ export class ProbeCacheService {
   }
 
   async setJson(
-    endpoint: string,
+    endpoint: ProbeEndpointKey,
     entityType: string,
     id: string,
     value: unknown,
   ): Promise<void> {
     try {
+      const ttlSeconds = Math.floor(
+        probeEndpointTtlMs(endpoint, this.config.env.PROBE_CACHE_TTL_HOURS) /
+          1000,
+      );
       await this.redis.setWithExpiry(
         this.key(endpoint, entityType, id),
         JSON.stringify(value),
-        TTL_SECONDS,
+        ttlSeconds,
       );
     } catch {
       return;

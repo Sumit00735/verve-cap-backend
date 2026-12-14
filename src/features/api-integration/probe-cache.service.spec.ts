@@ -16,8 +16,16 @@ describe('ProbeCacheService', () => {
       },
     };
     const store = new Map<string, string>();
-    const cache = new ProbeCacheService(redis as never);
-    await cache.setJson('COMPREHENSIVE', 'COMPANY', 'U123', { cin: 'U123' });
+    const config = {
+      env: { PROBE_CACHE_TTL_HOURS: 24 },
+    };
+    const cache = new ProbeCacheService(redis as never, config as never);
+    await cache.setJson(
+      'COMPREHENSIVE' as never,
+      'COMPANY',
+      'U123',
+      { cin: 'U123' },
+    );
     const first = await cache.getJson<{ cin: string }>('COMPREHENSIVE', 'COMPANY', 'U123');
     const second = await cache.getJson<{ cin: string }>('COMPREHENSIVE', 'COMPANY', 'U123');
     expect(first).toEqual({ cin: 'U123' });
