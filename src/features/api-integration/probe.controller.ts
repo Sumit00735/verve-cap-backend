@@ -4,8 +4,10 @@ import {
   Param,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { ActiveGuard } from '../../core/auth/active.guard';
 import { AuthGuard } from '../../core/auth/auth.guard';
@@ -25,7 +27,7 @@ const searchSchema = z
 const docQuerySchema = z
   .object({
     type: z.string().trim().min(2).max(40),
-    docId: z.string().trim().min(1).max(120).optional(),
+    docId: z.string().trim().min(1).max(512).optional(),
   })
   .strict();
 
@@ -91,6 +93,31 @@ export class ProbeController {
     @Param('id') id: string,
   ) {
     return this.probe.refresh(requireActor(actor), parseKind(type), id);
+  }
+
+  @Get('entities/:type/:id/documents/download')
+  async downloadDocument(
+    @CurrentUser() actor: SessionUser | undefined,
+    @Param('type') type: string,
+    @Param('id') id: string,
+    @Query() query: Record<string, unknown>,
+    @Res() reply: FastifyReply,
+  ) {
+    const parsed = docQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new AppException('bad_request', 'Document type is required', 400);
+    }
+    requireActor(actor);
+    const { bytes, fileName } = await this.probe.streamProbeDocument(
+      parseKind(type),
+      id,
+      parsed.data.type,
+      parsed.data.docId,
+    );
+    await reply
+      .header('Content-Type', 'application/pdf')
+      .header('Content-Disposition', `attachment; filename="${fileName}"`)
+      .send(bytes);
   }
 
   @Get('entities/:type/:id/documents')

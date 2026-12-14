@@ -34,6 +34,10 @@ import {
   extractLastUpdated,
 } from './probe-view';
 import {
+  probeDocumentFileName,
+  probeDocumentStorageKey,
+} from './probe-document-storage';
+import {
   parseProbeDate,
   shouldQueueProbeComprehensiveUpdate,
   UPDATE_POLL_AFTER_MS,
@@ -325,30 +329,12 @@ export class ProbeService {
     docId?: string,
   ) {
     const id = normalizeIdentifier(identifier);
-    const storageKey = `probe/docs/${kind}/${id}/${docType}${docId ? `-${docId}` : ''}.pdf`;
-    const exists = await this.storage.objectExists(storageKey);
-    if (!exists) {
-      const fetched = docId
-        ? await this.probe.getReferenceDocumentById(kind, id, docType, docId)
-        : await this.probe.getReferenceDocument(kind, id, docType);
-      if (!this.isPdf(fetched)) {
-        throw new AppException(
-          'probe_document_failed',
-          'Probe did not return a PDF for this document type. Financial documents need a doc-id from comprehensive data.',
-          404,
-        );
-      }
-      await this.storage.putObject(storageKey, fetched.bytes, 'application/pdf');
-      await this.upsertRecord({
-        connectionId: (await this.ensureConnection()).id,
-        entityType: this.toPrismaType(kind),
-        externalId: `${id}:${docType}`,
-        endpointKey: ProbeEndpointKey.DOCUMENT,
-        payload: { storageKey, docType, docId: docId ?? null },
-        sourceUpdatedAt: null,
-      });
+    await this.ensureProbeDocumentPdf(kind, id, docType, docId);
+    const params = new URLSearchParams({ type: docType });
+    if (docId) {
+      params.set('docId', docId);
     }
-    const signed = await this.storage.createDownloadUrl(storageKey);
+    const path = `/api/v1/integrations/probe/entities/${kind}/${encodeURIComponent(id)}/documents/download?${params.toString()}`;
     await this.activity.record({
       actorId: actor.id,
       action: 'probe.fetch',
@@ -356,7 +342,57 @@ export class ProbeService {
       targetId: id,
       detail: docType,
     });
-    return signed;
+    return {
+      downloadUrl: new URL(path, this.config.env.APP_ORIGIN).href,
+      expiresInSeconds: 600,
+    };
+  }
+
+  async streamProbeDocument(
+    kind: ProbeEntityKind,
+    identifier: string,
+    docType: string,
+    docId?: string,
+  ): Promise<{ bytes: Buffer; fileName: string }> {
+    const id = normalizeIdentifier(identifier);
+    const storageKey = await this.ensureProbeDocumentPdf(kind, id, docType, docId);
+    const bytes = await this.storage.getObject(storageKey);
+    if (bytes.length === 0) {
+      throw new AppException('probe_document_failed', 'Document file is empty', 404);
+    }
+    return { bytes, fileName: probeDocumentFileName(id, docType) };
+  }
+
+  private async ensureProbeDocumentPdf(
+    kind: ProbeEntityKind,
+    id: string,
+    docType: string,
+    docId?: string,
+  ): Promise<string> {
+    const storageKey = probeDocumentStorageKey(kind, id, docType, docId);
+    if (await this.storage.objectExists(storageKey)) {
+      return storageKey;
+    }
+    const fetched = docId
+      ? await this.probe.getReferenceDocumentById(kind, id, docType, docId)
+      : await this.probe.getReferenceDocument(kind, id, docType);
+    if (!this.isPdf(fetched)) {
+      throw new AppException(
+        'probe_document_failed',
+        'Probe did not return a PDF for this document type. Financial documents need a doc-id from comprehensive data.',
+        404,
+      );
+    }
+    await this.storage.putObject(storageKey, fetched.bytes, 'application/pdf');
+    await this.upsertRecord({
+      connectionId: (await this.ensureConnection()).id,
+      entityType: this.toPrismaType(kind),
+      externalId: `${id}:${docType}${docId ? `:${docId}` : ''}`,
+      endpointKey: ProbeEndpointKey.DOCUMENT,
+      payload: { storageKey, docType, docId: docId ?? null },
+      sourceUpdatedAt: null,
+    });
+    return storageKey;
   }
 
   async runDailyStatus(): Promise<number> {
