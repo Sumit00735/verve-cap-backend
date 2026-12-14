@@ -301,9 +301,14 @@ paths:
           schema:
             type: string
             maxLength: 120
+        - in: query
+          name: approval
+          schema:
+            type: string
+            enum: [pending, approved, rejected]
       responses:
         "200":
-          description: Cursor page of users with total matching count
+          description: Cursor page of users with total matching count; each item includes lastLoginAt (ISO or null)
   /api/v1/admin/users/{id}/status:
     patch:
       summary: Update user status

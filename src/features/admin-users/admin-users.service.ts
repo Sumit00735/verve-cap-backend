@@ -25,9 +25,24 @@ export class AdminUsersService {
     category?: UserCategory;
     subRole?: UserSubRole;
     query?: string;
+    approval?: 'pending' | 'approved' | 'rejected';
   }) {
     const where: Prisma.UserWhereInput = {};
-    if (params.status) {
+    const approvalStatus =
+      params.approval === 'pending'
+        ? UserStatus.PENDING
+        : params.approval === 'approved'
+          ? UserStatus.ACTIVE
+          : params.approval === 'rejected'
+            ? UserStatus.REJECTED
+            : undefined;
+    if (approvalStatus && params.status && approvalStatus !== params.status) {
+      where.id = { in: [] };
+    } else if (approvalStatus && params.status) {
+      where.status = params.status;
+    } else if (approvalStatus) {
+      where.status = approvalStatus;
+    } else if (params.status) {
       where.status = params.status;
     }
     if (params.role) {
@@ -76,12 +91,26 @@ export class AdminUsersService {
 
     const hasMore = rows.length > params.limit;
     const items = hasMore ? rows.slice(0, params.limit) : rows;
+    const userIds = items.map((item) => item.id);
+    const lastSessions =
+      userIds.length > 0
+        ? await this.prisma.refreshToken.groupBy({
+            by: ['userId'],
+            where: { userId: { in: userIds } },
+            _max: { createdAt: true },
+          })
+        : [];
+    const lastLoginByUser = new Map(
+      lastSessions.map((row) => [row.userId, row._max.createdAt]),
+    );
 
     return {
       items: items.map((item) => ({
         ...item,
         createdAt: item.createdAt.toISOString(),
         updatedAt: item.updatedAt.toISOString(),
+        lastLoginAt:
+          lastLoginByUser.get(item.id)?.toISOString() ?? null,
       })),
       nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
       total,

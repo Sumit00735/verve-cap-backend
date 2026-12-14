@@ -30,6 +30,7 @@ const listSchema = z
     category: z.nativeEnum(UserCategory).optional(),
     subRole: z.nativeEnum(UserSubRole).optional(),
     q: z.string().max(120).optional(),
+    approval: z.enum(['pending', 'approved', 'rejected']).optional(),
   })
   .strict();
 
@@ -59,6 +60,7 @@ export class AdminUsersController {
       category: parsed.data.category,
       subRole: parsed.data.subRole,
       query: parsed.data.q,
+      approval: parsed.data.approval,
     });
   }
 
