@@ -35,10 +35,12 @@ export interface ProbePort {
   getReferenceDocument(
     kind: ProbeEntityKind,
     identifier: string,
+    docType: string,
   ): Promise<ProbePdfResult | Record<string, unknown>>;
   getReferenceDocumentById(
     kind: ProbeEntityKind,
     identifier: string,
+    docType: string,
     docId: string,
   ): Promise<ProbePdfResult>;
 }

@@ -10,6 +10,10 @@ import {
   unwrapProbePayload,
 } from './probe-payload';
 import { probeCatalogMissMessage } from './probe-catalog-miss';
+import {
+  probeReferenceDocumentByIdQuery,
+  probeReferenceDocumentQuery,
+} from './probe-document-query';
 import { probeEntityIdentifierQuery } from './probe-entity-query';
 import { isProbeCompanyCin, isProbeLlpin } from './probe-identifier';
 import {
@@ -117,7 +121,11 @@ export class ProbeHttpAdapter implements ProbePort {
     );
   }
 
-  async getReferenceDocument(kind: ProbeEntityKind, identifier: string) {
+  async getReferenceDocument(
+    kind: ProbeEntityKind,
+    identifier: string,
+    docType: string,
+  ) {
     if (kind === 'PNP') {
       throw new AppException(
         'bad_request',
@@ -125,22 +133,22 @@ export class ProbeHttpAdapter implements ProbePort {
         400,
       );
     }
-    const path = this.reportsPath(kind, identifier, 'reference-document');
-    return this.requestDocumentOrJson(path, probeEntityIdentifierQuery(kind));
+    const path = this.reportsPath(kind, identifier, 'get-reference-document');
+    return this.requestDocumentOrJson(
+      path,
+      probeReferenceDocumentQuery(kind, docType),
+    );
   }
 
   async getReferenceDocumentById(
     kind: ProbeEntityKind,
     identifier: string,
+    _docType: string,
     docId: string,
   ): Promise<ProbePdfResult> {
-    const query: Record<string, string> = {
-      doc_id: docId,
-      ...probeEntityIdentifierQuery(kind),
-    };
     const result = await this.requestDocumentOrJson(
-      this.reportsPath(kind, identifier, 'reference-document-by-id'),
-      query,
+      this.reportsPath(kind, identifier, 'get-reference-document-by-id'),
+      probeReferenceDocumentByIdQuery(kind, docId),
     );
     if (Buffer.isBuffer((result as ProbePdfResult).bytes)) {
       return result as ProbePdfResult;

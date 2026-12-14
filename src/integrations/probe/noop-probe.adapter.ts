@@ -44,6 +44,7 @@ export class NoopProbeAdapter implements ProbePort {
   getReferenceDocumentById(
     _kind: ProbeEntityKind,
     _identifier: string,
+    _docType: string,
     _docId: string,
   ) {
     return Promise.reject(this.unconfigured());

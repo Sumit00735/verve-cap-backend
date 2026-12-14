@@ -336,14 +336,81 @@ export function buildDirectorSections(
   );
 }
 
-export function creditDocIds(payload: Record<string, unknown>): string[] {
-  const ids: string[] = [];
-  for (const row of asArray(payload.credit_ratings)) {
-    const rec = asRecord(row);
-    const id = rec ? pickString(rec, ['doc_id', 'document_id']) : null;
-    if (id) {
-      ids.push(id);
+const PROBE_DOC_ID_KEYS = ['doc_id', 'document_id', 'doc-id', 'docId'] as const;
+
+export function collectProbeDocIds(value: unknown, maxDepth = 10): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  function walk(node: unknown, depth: number): void {
+    if (depth > maxDepth || node === null || node === undefined) {
+      return;
+    }
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        walk(item, depth + 1);
+      }
+      return;
+    }
+    const rec = asRecord(node);
+    if (!rec) {
+      return;
+    }
+    for (const key of PROBE_DOC_ID_KEYS) {
+      const id = pickString(rec, [key]);
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    }
+    for (const child of Object.values(rec)) {
+      walk(child, depth + 1);
     }
   }
-  return ids;
+
+  walk(value, 0);
+  return out;
+}
+
+export function creditDocIds(payload: Record<string, unknown>): string[] {
+  return [
+    ...collectProbeDocIds(payload.credit_ratings),
+    ...collectProbeDocIds(payload.credit_rating_rationale),
+  ];
+}
+
+export function financialStatementDocIds(
+  payload: Record<string, unknown>,
+): string[] {
+  return [
+    ...collectProbeDocIds(payload.financials),
+    ...collectProbeDocIds(payload.nbfc_financials),
+  ];
+}
+
+export function annualFilingDocIds(payload: Record<string, unknown>): string[] {
+  return [
+    ...collectProbeDocIds(payload.shareholdings_summary),
+    ...collectProbeDocIds(payload.contribution_details),
+  ];
+}
+
+export function probeDocumentIdsForCatalog(
+  payload: Record<string, unknown>,
+  catalogType: string,
+): string[] {
+  switch (catalogType) {
+    case 'aoc4':
+      return financialStatementDocIds(payload);
+    case 'mgt7':
+      return annualFilingDocIds(payload);
+    case 'form8':
+      return collectProbeDocIds(payload.financials);
+    case 'form11':
+      return collectProbeDocIds(payload.contribution_details);
+    case 'credit_rationale':
+      return creditDocIds(payload);
+    default:
+      return [];
+  }
 }

@@ -29,7 +29,7 @@ import {
   buildDirectorSections,
   buildLlpSections,
   buildPnpSections,
-  creditDocIds,
+  probeDocumentIdsForCatalog,
   extractLastDetailsUpdated,
   extractLastUpdated,
 } from './probe-view';
@@ -329,8 +329,8 @@ export class ProbeService {
     const exists = await this.storage.objectExists(storageKey);
     if (!exists) {
       const fetched = docId
-        ? await this.probe.getReferenceDocumentById(kind, id, docId)
-        : await this.probe.getReferenceDocument(kind, id);
+        ? await this.probe.getReferenceDocumentById(kind, id, docType, docId)
+        : await this.probe.getReferenceDocument(kind, id, docType);
       if (!this.isPdf(fetched)) {
         throw new AppException(
           'probe_document_failed',
@@ -870,10 +870,11 @@ export class ProbeService {
   }
 
   private documentCatalog(kind: ProbeEntityKind, payload: Record<string, unknown>) {
-    const ids = creditDocIds(payload);
     return DOCUMENT_CATALOG[kind].map((item) => ({
       ...item,
-      docIds: item.type === 'credit_rationale' ? ids : [],
+      docIds: item.needsDocId
+        ? probeDocumentIdsForCatalog(payload, item.type)
+        : [],
     }));
   }
 
