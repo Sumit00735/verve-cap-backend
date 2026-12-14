@@ -4,7 +4,7 @@ import { PrismaService } from '../../core/prisma/prisma.service';
 import {
   categoryForAction,
   categoryWhere,
-  severityForAction,
+  severityForLog,
   severityWhere,
   type ActivityEventCategory,
   type ActivityEventSeverity,
@@ -116,7 +116,7 @@ export class ActivityLogService {
         id: row.id,
         action: row.action,
         category: categoryForAction(row.action),
-        severity: severityForAction(row.action),
+        severity: severityForLog(row.action, row.detail),
         targetType: row.targetType,
         targetId: row.targetId,
         detail: row.detail,

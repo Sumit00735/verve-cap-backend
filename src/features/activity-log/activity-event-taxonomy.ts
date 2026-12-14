@@ -13,11 +13,7 @@ export type ActivityEventCategory =
 
 export type ActivityEventSeverity = 'critical' | 'warning' | 'info';
 
-const CRITICAL_ACTIONS = new Set([
-  'user.impersonation_started',
-  'user.impersonation_stopped',
-  'user.role_changed',
-  'user.status_changed',
+const ACCESS_REVOKED_ACTIONS = new Set([
   'matter.member.revoked',
   'invitation.revoked',
   'deal_room.grants_updated',
@@ -25,6 +21,10 @@ const CRITICAL_ACTIONS = new Set([
 
 const WARNING_ACTIONS = new Set([
   'user.registered',
+  'user.impersonation_started',
+  'user.impersonation_stopped',
+  'user.role_changed',
+  'user.status_changed',
   'invitation.sent',
   'document.reviewed',
   'dd.request.status',
@@ -32,17 +32,63 @@ const WARNING_ACTIONS = new Set([
   'nda.accepted',
 ]);
 
-export function severityForAction(action: string): ActivityEventSeverity {
-  if (CRITICAL_ACTIONS.has(action)) {
+const ATTENTION_STATUS_TARGETS = new Set(['SUSPENDED', 'DEACTIVATED', 'REJECTED']);
+
+export function severityForLog(
+  action: string,
+  detail?: string | null,
+): ActivityEventSeverity {
+  if (ACCESS_REVOKED_ACTIONS.has(action)) {
     return 'critical';
+  }
+  if (action === 'user.status_changed') {
+    return severityForStatusChange(detail);
+  }
+  if (action === 'user.role_changed') {
+    return severityForRoleChange(detail);
   }
   if (WARNING_ACTIONS.has(action)) {
     return 'warning';
   }
-  if (action.includes('revoked') || action.includes('impersonation')) {
+  if (action.includes('revoked')) {
     return 'critical';
   }
   return 'info';
+}
+
+/** @deprecated use severityForLog */
+export function severityForAction(action: string): ActivityEventSeverity {
+  return severityForLog(action);
+}
+
+function severityForStatusChange(detail?: string | null): ActivityEventSeverity {
+  const to = statusChangeTarget(detail);
+  if (to && ATTENTION_STATUS_TARGETS.has(to)) {
+    return 'critical';
+  }
+  return 'warning';
+}
+
+function severityForRoleChange(detail?: string | null): ActivityEventSeverity {
+  if (!detail) {
+    return 'warning';
+  }
+  const upper = detail.toUpperCase();
+  if (upper.includes('-> ADMIN') || upper.includes('ADMIN ->')) {
+    return 'critical';
+  }
+  return 'warning';
+}
+
+function statusChangeTarget(detail?: string | null): string | null {
+  if (!detail) {
+    return null;
+  }
+  const parts = detail.split('->');
+  if (parts.length < 2) {
+    return null;
+  }
+  return parts[parts.length - 1]?.trim().toUpperCase() ?? null;
 }
 
 export function categoryForAction(action: string): ActivityEventCategory {
@@ -109,28 +155,74 @@ export function categoryWhere(
   };
 }
 
+function statusChangeCriticalWhere(): Prisma.ActivityLogWhereInput {
+  return {
+    action: 'user.status_changed',
+    OR: [
+      { detail: { contains: '-> SUSPENDED', mode: 'insensitive' } },
+      { detail: { contains: '-> DEACTIVATED', mode: 'insensitive' } },
+      { detail: { contains: '-> REJECTED', mode: 'insensitive' } },
+    ],
+  };
+}
+
+function roleChangeCriticalWhere(): Prisma.ActivityLogWhereInput {
+  return {
+    action: 'user.role_changed',
+    OR: [
+      { detail: { contains: '-> ADMIN', mode: 'insensitive' } },
+      { detail: { contains: 'ADMIN ->', mode: 'insensitive' } },
+    ],
+  };
+}
+
 export function severityWhere(
   severity: ActivityEventSeverity,
 ): Prisma.ActivityLogWhereInput {
   if (severity === 'critical') {
     return {
       OR: [
-        { action: { in: [...CRITICAL_ACTIONS] } },
+        { action: { in: [...ACCESS_REVOKED_ACTIONS] } },
         { action: { contains: 'revoked', mode: 'insensitive' } },
-        { action: { contains: 'impersonation', mode: 'insensitive' } },
+        statusChangeCriticalWhere(),
+        roleChangeCriticalWhere(),
       ],
     };
   }
   if (severity === 'warning') {
-    return { action: { in: [...WARNING_ACTIONS] } };
+    return {
+      AND: [
+        {
+          NOT: {
+            OR: [
+              { action: { in: [...ACCESS_REVOKED_ACTIONS] } },
+              { action: { contains: 'revoked', mode: 'insensitive' } },
+              statusChangeCriticalWhere(),
+              roleChangeCriticalWhere(),
+            ],
+          },
+        },
+        {
+          OR: [
+            { action: { in: [...WARNING_ACTIONS] } },
+            {
+              action: 'user.status_changed',
+              NOT: statusChangeCriticalWhere(),
+            },
+          ],
+        },
+      ],
+    };
   }
   return {
     NOT: {
       OR: [
-        { action: { in: [...CRITICAL_ACTIONS] } },
+        { action: { in: [...ACCESS_REVOKED_ACTIONS] } },
         { action: { contains: 'revoked', mode: 'insensitive' } },
-        { action: { contains: 'impersonation', mode: 'insensitive' } },
+        statusChangeCriticalWhere(),
+        roleChangeCriticalWhere(),
         { action: { in: [...WARNING_ACTIONS] } },
+        { action: 'user.status_changed' },
       ],
     },
   };
