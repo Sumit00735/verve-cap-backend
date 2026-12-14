@@ -13,6 +13,7 @@ import {
   probeCatalogMissMessage,
   probeSandboxRequestMissMessage,
 } from './probe-catalog-miss';
+import { probeEntityIdentifierQuery } from './probe-entity-query';
 import { isProbeCompanyCin, isProbeLlpin } from './probe-identifier';
 import {
   parseProbeSearchHits,
@@ -57,8 +58,25 @@ export class ProbeHttpAdapter implements ProbePort {
     return this.entityJson(kind, identifier, 'datastatus');
   }
 
-  getBaseDetails(kind: ProbeEntityKind, identifier: string) {
-    return this.entityJson(kind, identifier, 'base-details');
+  async getBaseDetails(kind: ProbeEntityKind, identifier: string) {
+    try {
+      return await this.entityJson(kind, identifier, 'base-details');
+    } catch (error) {
+      if (
+        this.config.probeSandbox &&
+        kind === 'COMPANY' &&
+        error instanceof AppException &&
+        error.code === 'probe_entity_unavailable'
+      ) {
+        return unwrapProbePayload(
+          await this.requestJson(
+            'GET',
+            this.proPath(`/companies/${encodeURIComponent(identifier)}`),
+          ),
+        );
+      }
+      throw error;
+    }
   }
 
   getComprehensiveDetails(kind: ProbeEntityKind, identifier: string) {
@@ -70,7 +88,7 @@ export class ProbeHttpAdapter implements ProbePort {
       await this.requestJson(
         'POST',
         this.entityPath(kind, identifier, 'update'),
-        kind === 'PNP' ? { identifier_type: 'PAN' } : undefined,
+        probeEntityIdentifierQuery(kind),
       ),
     );
     const requestId = pickString(payload, ['request_id', 'requestId', 'id']);
@@ -95,7 +113,7 @@ export class ProbeHttpAdapter implements ProbePort {
         this.entityPath(kind, identifier, 'get-update-status'),
         {
           request_id: requestId,
-          ...(kind === 'PNP' ? { identifier_type: 'PAN' } : {}),
+          ...probeEntityIdentifierQuery(kind),
         },
       ),
     );
@@ -128,10 +146,7 @@ export class ProbeHttpAdapter implements ProbePort {
       );
     }
     const path = this.reportsPath(kind, identifier, 'reference-document');
-    return this.requestDocumentOrJson(
-      path,
-      kind === 'PNP' ? { identifier_type: 'PAN' } : undefined,
-    );
+    return this.requestDocumentOrJson(path, probeEntityIdentifierQuery(kind));
   }
 
   async getReferenceDocumentById(
@@ -139,10 +154,10 @@ export class ProbeHttpAdapter implements ProbePort {
     identifier: string,
     docId: string,
   ): Promise<ProbePdfResult> {
-    const query: Record<string, string> = { doc_id: docId };
-    if (kind === 'PNP') {
-      query.identifier_type = 'PAN';
-    }
+    const query: Record<string, string> = {
+      doc_id: docId,
+      ...probeEntityIdentifierQuery(kind),
+    };
     const result = await this.requestDocumentOrJson(
       this.reportsPath(kind, identifier, 'reference-document-by-id'),
       query,
@@ -225,12 +240,11 @@ export class ProbeHttpAdapter implements ProbePort {
     identifier: string,
     suffix: string,
   ) {
-    const query = kind === 'PNP' ? { identifier_type: 'PAN' } : undefined;
     return unwrapProbePayload(
       await this.requestJson(
         'GET',
         this.entityPath(kind, identifier, suffix),
-        query,
+        probeEntityIdentifierQuery(kind),
       ),
     );
   }

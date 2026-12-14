@@ -495,20 +495,24 @@ export class ProbeService {
     const entityType = this.toPrismaType(kind);
     const forceStatus = options.forceStatus ?? false;
     const forcePayload = options.forcePayload ?? false;
-    let dataStatus: Record<string, unknown>;
-    try {
-      dataStatus = await this.readThrough(
-        ProbeEndpointKey.DATASTATUS,
-        entityType,
-        id,
-        () => this.probe.getDataStatus(kind, id),
-        { forceRefresh: forceStatus },
-      );
-    } catch (error) {
-      if (!this.config.probeSandbox || !isProbeEnvironmentEntityMiss(error)) {
-        throw error;
+    let dataStatus: Record<string, unknown> = {};
+    const skipSandboxDataStatus =
+      this.config.probeSandbox && !forceStatus;
+    if (!skipSandboxDataStatus) {
+      try {
+        dataStatus = await this.readThrough(
+          ProbeEndpointKey.DATASTATUS,
+          entityType,
+          id,
+          () => this.probe.getDataStatus(kind, id),
+          { forceRefresh: forceStatus },
+        );
+      } catch (error) {
+        if (!this.config.probeSandbox || !isProbeEnvironmentEntityMiss(error)) {
+          throw error;
+        }
+        dataStatus = {};
       }
-      dataStatus = {};
     }
     const lastDetails = extractLastDetailsUpdated(dataStatus);
     if (
@@ -588,7 +592,17 @@ export class ProbeService {
     }
 
     await this.fetchBase(kind, id, { forceRefresh: forcePayload });
-    await this.fetchComprehensive(kind, id, { forceRefresh: forcePayload });
+    if (this.config.probeSandbox) {
+      try {
+        await this.fetchComprehensive(kind, id, { forceRefresh: forcePayload });
+      } catch (error) {
+        if (!isProbeEnvironmentEntityMiss(error)) {
+          throw error;
+        }
+      }
+    } else {
+      await this.fetchComprehensive(kind, id, { forceRefresh: forcePayload });
+    }
     return { pending: false as const, requestId: null, reason: 'fresh' as const };
   }
 
