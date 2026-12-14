@@ -1,4 +1,5 @@
 import { asArray, asRecord, pickString } from '../../integrations/probe/probe-payload';
+import { buildGstAnnexureTable, buildGstSummaryTable } from './probe-gst-flat';
 export type ProbeField = { label: string; value: string };
 export type ProbeTable = {
   columns: { key: string; label: string }[];
@@ -407,28 +408,18 @@ export function buildProbeCompanyWorkbookSections(
           ]),
         ),
       }),
-    gst: () =>
-      withContent('gst', 'GST', {
+    gst: () => {
+      const summary = buildGstSummaryTable(payload);
+      return withContent('gst', 'GST', {
         table:
-          tableFromRecords(asArray(payload.gst_details)) ??
-          tableFrom(asArray(payload.gst_details), [
-            { key: 'gstin', label: 'GSTIN' },
-            { key: 'status', label: 'GSTIN STATUS' },
-            { key: 'state', label: 'STATE' },
-            { key: 'return_type', label: 'RETURN TYPE' },
-            { key: 'latest_filing', label: 'LATEST FILING(S)' },
-            { key: 'financial_year', label: 'FINANCIAL YEAR' },
-            { key: 'tax_period', label: 'TAX PERIOD' },
-            { key: 'date_of_registration', label: 'DATE OF REGISTRATION' },
-            { key: 'centre_jurisdiction', label: 'CENTRE JURISDICTION' },
-            { key: 'state_jurisdiction', label: 'STATE JURISDICTION' },
-            { key: 'taxpayer_type', label: 'TAXPAYER TYPE' },
-            { key: 'legal_name', label: 'LEGAL NAME OF BUSINESS' },
-            { key: 'trade_name', label: 'TRADE NAME' },
-            { key: 'nature_of_business_activities', label: 'NATURE OF BUSINESS ACTIVITIES' },
-            { key: 'flags', label: 'FLAGS' },
-          ]),
-      }),
+          summary.rows.length > 0
+            ? {
+                columns: summary.columns,
+                rows: summary.rows,
+              }
+            : undefined,
+      });
+    },
     'epfo-establishments': () =>
       withContent('epfo-establishments', 'EPFO Establishments', {
         table: tableFromRecords(
@@ -449,16 +440,15 @@ export function buildProbeCompanyWorkbookSections(
           ]),
         ),
       }),
-    'annexure-gst': () =>
-      withContent('annexure-gst', 'Annexure - GST', {
-        table: tableFromRecords(
-          firstArray(payload, [
-            'gst_annexure',
-            'gst_filing_annexure',
-            'gst_filing_details',
-          ]),
-        ),
-      }),
+    'annexure-gst': () => {
+      const annex = buildGstAnnexureTable(payload);
+      return withContent('annexure-gst', 'Annexure - GST', {
+        table:
+          annex.rows.length > 0
+            ? { columns: annex.columns, rows: annex.rows }
+            : undefined,
+      });
+    },
     'annexure-epfo-establishments': () =>
       withContent('annexure-epfo-establishments', 'Annexure - EPFO Establishments', {
         table: tableFromRecords(

@@ -95,6 +95,28 @@ export class ProbeController {
     return this.probe.refresh(requireActor(actor), parseKind(type), id);
   }
 
+  @Get('entities/:type/:id/export')
+  async exportWorkbook(
+    @CurrentUser() actor: SessionUser | undefined,
+    @Param('type') type: string,
+    @Param('id') id: string,
+    @Res() reply: FastifyReply,
+  ) {
+    const kind = parseKind(type);
+    const { buffer, fileName } = await this.probe.exportEntityWorkbook(
+      requireActor(actor),
+      kind,
+      id,
+    );
+    await reply
+      .header(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      )
+      .header('Content-Disposition', `attachment; filename="${fileName}"`)
+      .send(buffer);
+  }
+
   @Get('entities/:type/:id/documents/download')
   async downloadDocument(
     @CurrentUser() actor: SessionUser | undefined,

@@ -25,6 +25,7 @@ import {
 } from '../../integrations/probe/probe-catalog-miss';
 import { isProbeTrackableIdentifier } from '../../integrations/probe/probe-identifier';
 import { asRecord, pickString } from '../../integrations/probe/probe-payload';
+import { buildCompanyProbeExcelBuffer } from './probe-company-excel-export';
 import { isProbeRecordFresh } from './probe-cache-policy';
 import { ProbeCacheService } from './probe-cache.service';
 import {
@@ -280,6 +281,45 @@ export class ProbeService {
           : null,
       documents: this.documentCatalog(kind, merged),
     };
+  }
+
+  async exportEntityWorkbook(
+    actor: SessionUser,
+    kind: ProbeEntityKind,
+    identifier: string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    if (kind !== 'COMPANY') {
+      throw new AppException(
+        'probe_export_unsupported',
+        'Excel export is available for companies only',
+        400,
+      );
+    }
+    const id = normalizeIdentifier(identifier);
+    const entityType = this.toPrismaType(kind);
+    await this.syncEntity(kind, id, {
+      forceStatus: false,
+      forcePayload: false,
+    });
+    const base = await this.readStored(ProbeEndpointKey.BASE, entityType, id);
+    const comprehensive = await this.readStored(
+      ProbeEndpointKey.COMPREHENSIVE,
+      entityType,
+      id,
+    );
+    const merged = {
+      ...(asRecord(base?.payload) ?? {}),
+      ...(asRecord(comprehensive?.payload) ?? {}),
+    };
+    const exported = await buildCompanyProbeExcelBuffer(merged, id);
+    await this.activity.record({
+      actorId: actor.id,
+      action: 'probe.export',
+      targetType: 'probe_entity',
+      targetId: id,
+      detail: kind,
+    });
+    return exported;
   }
 
   async refresh(actor: SessionUser, kind: ProbeEntityKind, identifier: string) {
