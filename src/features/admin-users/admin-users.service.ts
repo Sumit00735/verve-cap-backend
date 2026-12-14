@@ -7,6 +7,11 @@ import { AppException } from '../../core/errors/app.exception';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { ActivityLogService } from '../activity-log/activity-log.service';
 import { EmailOutboxService } from '../notifications/email-outbox.service';
+import {
+  indianMobilePattern,
+  normalizeContact,
+} from '../auth-registration/registration-taxonomy';
+import type { UpdateAdminUserProfileInput } from './dto/update-admin-user-profile.dto';
 
 @Injectable()
 export class AdminUsersService {
@@ -238,6 +243,81 @@ export class AdminUsersService {
     });
 
     return { id: updated.id, role: updated.role };
+  }
+
+  async updateProfile(
+    actor: SessionUser,
+    userId: string,
+    input: UpdateAdminUserProfileInput,
+  ) {
+    const target = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!target) {
+      throw new AppException('not_found', 'Not found', 404);
+    }
+
+    const contact = normalizeContact(input.contact);
+    if (!indianMobilePattern.test(contact)) {
+      throw new AppException(
+        'bad_request',
+        'Enter a 10-digit Indian mobile number',
+        400,
+      );
+    }
+
+    try {
+      const updated = await this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          name: input.name,
+          company: input.company,
+          contact,
+        },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          company: true,
+          contact: true,
+          status: true,
+          role: true,
+          category: true,
+          subRole: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+
+      await this.activity.record({
+        actorId: actor.id,
+        action: 'user.profile_updated',
+        targetType: 'user',
+        targetId: userId,
+        detail: target.email,
+      });
+
+      return {
+        ...updated,
+        createdAt: updated.createdAt.toISOString(),
+        updatedAt: updated.updatedAt.toISOString(),
+      };
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const targetFields = Array.isArray(error.meta?.target)
+          ? error.meta.target.join(',')
+          : String(error.meta?.target ?? '');
+        if (targetFields.includes('contact')) {
+          throw new AppException(
+            'duplicate_contact',
+            'That mobile number is already registered',
+            409,
+          );
+        }
+      }
+      throw error;
+    }
   }
 
   async impersonate(

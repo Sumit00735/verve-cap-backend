@@ -20,6 +20,7 @@ import { CurrentUser } from '../../core/auth/current-user.decorator';
 import { Feature } from '../../core/features/feature.decorator';
 import { AppException } from '../../core/errors/app.exception';
 import { AdminUsersService } from './admin-users.service';
+import { updateAdminUserProfileSchema } from './dto/update-admin-user-profile.dto';
 
 const listSchema = z
   .object({
@@ -62,6 +63,22 @@ export class AdminUsersController {
       query: parsed.data.q,
       approval: parsed.data.approval,
     });
+  }
+
+  @Patch(':id/profile')
+  async updateProfile(
+    @CurrentUser() actor: SessionUser | undefined,
+    @Param('id') userId: string,
+    @Body() body: unknown,
+  ) {
+    if (!actor) {
+      throw new AppException('unauthorized', 'Sign in required', 401);
+    }
+    const parsed = updateAdminUserProfileSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new AppException('bad_request', 'Invalid profile', 400);
+    }
+    return this.users.updateProfile(actor, userId, parsed.data);
   }
 
   @Patch(':id/status')

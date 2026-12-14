@@ -309,6 +309,9 @@ paths:
       responses:
         "200":
           description: Cursor page of users with total matching count; each item includes lastLoginAt (ISO or null)
+  /api/v1/admin/users/{id}/profile:
+    patch:
+      summary: Update user name, company, and contact (admin)
   /api/v1/admin/users/{id}/status:
     patch:
       summary: Update user status
