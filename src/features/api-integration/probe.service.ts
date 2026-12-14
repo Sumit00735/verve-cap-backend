@@ -19,7 +19,10 @@ import { ActivityLogService } from '../activity-log/activity-log.service';
 import type { ProbePort } from '../../integrations/probe/probe.port';
 import { PROBE_PORT } from '../../integrations/probe/probe.port';
 import type { ProbeEntityKind, ProbePdfResult } from '../../integrations/probe/probe.types';
-import { isProbeEnvironmentEntityMiss } from '../../integrations/probe/probe-catalog-miss';
+import {
+  isProbeEnvironmentEntityMiss,
+  probeCatalogMissMessage,
+} from '../../integrations/probe/probe-catalog-miss';
 import { isProbeTrackableIdentifier } from '../../integrations/probe/probe-identifier';
 import { asRecord, pickString } from '../../integrations/probe/probe-payload';
 import { isProbeRecordFresh } from './probe-cache-policy';
@@ -87,12 +90,16 @@ export class ProbeService {
       const staleUnconfigured =
         connection.status === ApiConnectionStatus.DISABLED ||
         connection.lastError === 'API key not configured';
-      if (staleUnconfigured) {
+      const staleDailyCatalogError =
+        connection.status === ApiConnectionStatus.ERROR &&
+        connection.lastError !== null &&
+        probeCatalogMissMessage(connection.lastError);
+      if (staleUnconfigured || staleDailyCatalogError) {
         connection = await this.prisma.apiConnection.update({
           where: { id: connection.id },
           data: {
             status: ApiConnectionStatus.CONNECTED,
-            lastError: null,
+            lastError: staleDailyCatalogError ? connection.lastError : null,
           },
         });
       }
@@ -420,10 +427,13 @@ export class ProbeService {
       const tracked = await this.listTrackedEntities();
       for (const item of tracked) {
         try {
-          await this.syncEntity(item.kind, item.id, { forceStatus: true });
+          await this.syncEntity(item.kind, item.id, {
+            forceStatus: !this.config.probeSandbox,
+            forcePayload: false,
+          });
           count += 1;
         } catch (error) {
-          if (isProbeEnvironmentEntityMiss(error)) {
+          if (this.isProbeDailySkippable(error)) {
             skipped += 1;
             continue;
           }
@@ -912,6 +922,17 @@ export class ProbeService {
       out.push({ kind: 'COMPANY', id: company.cin });
     }
     return out;
+  }
+
+  private isProbeDailySkippable(error: unknown): boolean {
+    if (isProbeEnvironmentEntityMiss(error)) {
+      return true;
+    }
+    if (error instanceof AppException && error.code === 'probe_bad_request') {
+      return this.config.probeSandbox;
+    }
+    const message = error instanceof Error ? error.message : '';
+    return probeCatalogMissMessage(message);
   }
 
   private async ensureConnection() {
