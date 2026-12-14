@@ -9,10 +9,7 @@ import {
   pickString,
   unwrapProbePayload,
 } from './probe-payload';
-import {
-  probeCatalogMissMessage,
-  probeSandboxRequestMissMessage,
-} from './probe-catalog-miss';
+import { probeCatalogMissMessage } from './probe-catalog-miss';
 import { probeEntityIdentifierQuery } from './probe-entity-query';
 import { isProbeCompanyCin, isProbeLlpin } from './probe-identifier';
 import {
@@ -58,25 +55,8 @@ export class ProbeHttpAdapter implements ProbePort {
     return this.entityJson(kind, identifier, 'datastatus');
   }
 
-  async getBaseDetails(kind: ProbeEntityKind, identifier: string) {
-    try {
-      return await this.entityJson(kind, identifier, 'base-details');
-    } catch (error) {
-      if (
-        this.config.probeSandbox &&
-        kind === 'COMPANY' &&
-        error instanceof AppException &&
-        error.code === 'probe_entity_unavailable'
-      ) {
-        return unwrapProbePayload(
-          await this.requestJson(
-            'GET',
-            this.proPath(`/companies/${encodeURIComponent(identifier)}`),
-          ),
-        );
-      }
-      throw error;
-    }
+  getBaseDetails(kind: ProbeEntityKind, identifier: string) {
+    return this.entityJson(kind, identifier, 'base-details');
   }
 
   getComprehensiveDetails(kind: ProbeEntityKind, identifier: string) {
@@ -371,10 +351,15 @@ export class ProbeHttpAdapter implements ProbePort {
     if (!response.ok) {
       const upstream = await readProbeErrorDetail(response);
       if (response.status === 403 || response.status === 401) {
+        const hint =
+          upstream?.toLowerCase().includes('missing authentication token')
+            ? ' Probe returned a gateway error for an invalid URL path; use entity paths such as /companies/{CIN}/base-details with identifier_type.'
+            : '';
         throw new AppException(
           'probe_forbidden',
-          upstream ??
-            `Probe rejected the request (${response.status}). Verify PROBE_API_KEY matches PROBE_PATH_PREFIX (production: probe_pro + production key; sandbox: probe_pro_sandbox + sandbox key).`,
+          (upstream ??
+            `Probe rejected the request (${response.status}). Verify PROBE_API_KEY matches PROBE_PATH_PREFIX (production: probe_pro + production key; sandbox: probe_pro_sandbox + sandbox key).`) +
+            hint,
           503,
         );
       }
@@ -382,8 +367,7 @@ export class ProbeHttpAdapter implements ProbePort {
         response.status === 404 ||
         (response.status === 400 &&
           upstream &&
-          (probeCatalogMissMessage(upstream) ||
-            probeSandboxRequestMissMessage(upstream)))
+          probeCatalogMissMessage(upstream))
       ) {
         const sandboxHint = this.config.probeSandbox
           ? ' On sandbox, search by name (e.g. jioo) and open a CIN from those results.'
