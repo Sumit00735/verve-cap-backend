@@ -47,6 +47,10 @@ export class AppConfigService {
     );
   }
 
+  get probeSandbox(): boolean {
+    return this.env.PROBE_PATH_PREFIX.toLowerCase().includes('sandbox');
+  }
+
   get enabledFeatures(): string[] {
     const raw = this.env.FEATURES_ENABLED;
     if (!raw?.trim()) {

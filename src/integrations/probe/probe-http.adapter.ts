@@ -9,7 +9,11 @@ import {
   pickString,
   unwrapProbePayload,
 } from './probe-payload';
-import { probeCatalogMissMessage } from './probe-catalog-miss';
+import {
+  probeCatalogMissMessage,
+  probeSandboxRequestMissMessage,
+} from './probe-catalog-miss';
+import { isProbeCompanyCin, isProbeLlpin } from './probe-identifier';
 import {
   parseProbeSearchHits,
   probeNameSearchQuery,
@@ -26,7 +30,14 @@ export class ProbeHttpAdapter implements ProbePort {
   constructor(private readonly config: AppConfigService) {}
 
   async searchEntities(name: string): Promise<ProbeSearchHit[]> {
-    const query = probeNameSearchQuery(name);
+    const term = name.trim();
+    if (isProbeCompanyCin(term)) {
+      return this.searchCompanyByIdentifier(term);
+    }
+    if (isProbeLlpin(term)) {
+      return this.searchLlpByIdentifier(term);
+    }
+    const query = probeNameSearchQuery(term);
     let raw: unknown;
     try {
       raw = await this.requestJson('GET', this.proPath('/entities/'), query);
@@ -144,6 +155,69 @@ export class ProbeHttpAdapter implements ProbePort {
       'Probe did not return a PDF document',
       502,
     );
+  }
+
+  private async searchCompanyByIdentifier(
+    cin: string,
+  ): Promise<ProbeSearchHit[]> {
+    try {
+      const base = await this.getBaseDetails('COMPANY', cin);
+      return [this.companyHitFromBase(cin, base)];
+    } catch (error) {
+      if (
+        error instanceof AppException &&
+        error.code === 'probe_entity_unavailable'
+      ) {
+        return [];
+      }
+      throw error;
+    }
+  }
+
+  private async searchLlpByIdentifier(
+    llpin: string,
+  ): Promise<ProbeSearchHit[]> {
+    try {
+      const base = await this.getBaseDetails('LLP', llpin);
+      const llp = asRecord(base.llp) ?? base;
+      const legalName = pickString(llp, ['legal_name', 'legalName']);
+      const identifier = pickString(llp, ['llpin', 'LLPIN']) ?? llpin;
+      if (!legalName) {
+        return [];
+      }
+      return [
+        {
+          kind: 'LLP',
+          legalName,
+          identifier,
+          status: pickString(llp, ['status', 'efiling_status']),
+        },
+      ];
+    } catch (error) {
+      if (
+        error instanceof AppException &&
+        error.code === 'probe_entity_unavailable'
+      ) {
+        return [];
+      }
+      throw error;
+    }
+  }
+
+  private companyHitFromBase(
+    cin: string,
+    base: Record<string, unknown>,
+  ): ProbeSearchHit {
+    const company = asRecord(base.company) ?? base;
+    const legalName =
+      pickString(company, ['legal_name', 'legalName']) ?? cin;
+    const identifier = pickString(company, ['cin', 'CIN']) ?? cin;
+    return {
+      kind: 'COMPANY',
+      legalName,
+      identifier,
+      status: pickString(company, ['efiling_status', 'status', 'company_status']),
+    };
   }
 
   private async entityJson(
@@ -292,12 +366,19 @@ export class ProbeHttpAdapter implements ProbePort {
       }
       if (
         response.status === 404 ||
-        (response.status === 400 && upstream && probeCatalogMissMessage(upstream))
+        (response.status === 400 &&
+          upstream &&
+          (probeCatalogMissMessage(upstream) ||
+            probeSandboxRequestMissMessage(upstream)))
       ) {
+        const sandboxHint = this.config.probeSandbox
+          ? ' On sandbox, search by name (e.g. jioo) and open a CIN from those results.'
+          : '';
         throw new AppException(
           'probe_entity_unavailable',
-          upstream ??
-            'This identifier is not in the Probe catalog for your API environment.',
+          (upstream ??
+            'This identifier is not in the Probe catalog for your API environment.') +
+            sandboxHint,
           404,
         );
       }

@@ -19,7 +19,7 @@ import { ActivityLogService } from '../activity-log/activity-log.service';
 import type { ProbePort } from '../../integrations/probe/probe.port';
 import { PROBE_PORT } from '../../integrations/probe/probe.port';
 import type { ProbeEntityKind, ProbePdfResult } from '../../integrations/probe/probe.types';
-import { isProbeEntityCatalogMiss } from '../../integrations/probe/probe-catalog-miss';
+import { isProbeEnvironmentEntityMiss } from '../../integrations/probe/probe-catalog-miss';
 import { isProbeTrackableIdentifier } from '../../integrations/probe/probe-identifier';
 import { asRecord, pickString } from '../../integrations/probe/probe-payload';
 import { isProbeRecordFresh } from './probe-cache-policy';
@@ -35,7 +35,7 @@ import {
 } from './probe-view';
 import {
   parseProbeDate,
-  shouldRequestComprehensiveUpdate,
+  shouldQueueProbeComprehensiveUpdate,
   UPDATE_POLL_AFTER_MS,
 } from './probe-workflow';
 
@@ -387,7 +387,7 @@ export class ProbeService {
           await this.syncEntity(item.kind, item.id, { forceStatus: true });
           count += 1;
         } catch (error) {
-          if (isProbeEntityCatalogMiss(error)) {
+          if (isProbeEnvironmentEntityMiss(error)) {
             skipped += 1;
             continue;
           }
@@ -495,15 +495,27 @@ export class ProbeService {
     const entityType = this.toPrismaType(kind);
     const forceStatus = options.forceStatus ?? false;
     const forcePayload = options.forcePayload ?? false;
-    const dataStatus = await this.readThrough(
-      ProbeEndpointKey.DATASTATUS,
-      entityType,
-      id,
-      () => this.probe.getDataStatus(kind, id),
-      { forceRefresh: forceStatus },
-    );
+    let dataStatus: Record<string, unknown>;
+    try {
+      dataStatus = await this.readThrough(
+        ProbeEndpointKey.DATASTATUS,
+        entityType,
+        id,
+        () => this.probe.getDataStatus(kind, id),
+        { forceRefresh: forceStatus },
+      );
+    } catch (error) {
+      if (!this.config.probeSandbox || !isProbeEnvironmentEntityMiss(error)) {
+        throw error;
+      }
+      dataStatus = {};
+    }
     const lastDetails = extractLastDetailsUpdated(dataStatus);
-    if (shouldRequestComprehensiveUpdate(lastDetails)) {
+    if (
+      shouldQueueProbeComprehensiveUpdate(lastDetails, {
+        sandbox: this.config.probeSandbox,
+      })
+    ) {
       const existing = await this.prisma.probeUpdateJob.findFirst({
         where: {
           entityType,

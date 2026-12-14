@@ -11,12 +11,27 @@ export function probeCatalogMissMessage(message: string): boolean {
   );
 }
 
-export function isProbeEntityCatalogMiss(error: unknown): boolean {
+export function probeSandboxRequestMissMessage(message: string): boolean {
+  const normalized = message.toLowerCase();
+  return (
+    normalized.includes('unsupported parameter') &&
+    normalized.includes('sandbox')
+  );
+}
+
+export function isProbeEnvironmentEntityMiss(error: unknown): boolean {
   if (!(error instanceof AppException)) {
     return false;
   }
   if (error.code === 'probe_entity_unavailable') {
     return true;
   }
-  return probeCatalogMissMessage(error.message);
+  return (
+    probeCatalogMissMessage(error.message) ||
+    probeSandboxRequestMissMessage(error.message)
+  );
+}
+
+export function isProbeEntityCatalogMiss(error: unknown): boolean {
+  return isProbeEnvironmentEntityMiss(error);
 }

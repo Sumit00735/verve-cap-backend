@@ -1,4 +1,5 @@
 import {
+  shouldQueueProbeComprehensiveUpdate,
   shouldRequestComprehensiveUpdate,
   parseProbeDate,
 } from './probe-workflow';
@@ -10,6 +11,15 @@ describe('Probe comprehensive update workflow', () => {
     expect(shouldRequestComprehensiveUpdate(undefined)).toBe(true);
     expect(shouldRequestComprehensiveUpdate('')).toBe(true);
     expect(shouldRequestComprehensiveUpdate('2024-01-01')).toBe(false);
+  });
+
+  it('does not queue comprehensive update on sandbox', () => {
+    expect(
+      shouldQueueProbeComprehensiveUpdate(null, { sandbox: true }),
+    ).toBe(false);
+    expect(
+      shouldQueueProbeComprehensiveUpdate(null, { sandbox: false }),
+    ).toBe(true);
   });
 
   it('reads last_details_updated from data_status', () => {

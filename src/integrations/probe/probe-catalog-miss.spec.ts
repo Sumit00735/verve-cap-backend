@@ -2,6 +2,7 @@ import { AppException } from '../../core/errors/app.exception';
 import {
   isProbeEntityCatalogMiss,
   probeCatalogMissMessage,
+  probeSandboxRequestMissMessage,
 } from './probe-catalog-miss';
 
 describe('probeCatalogMissMessage', () => {
@@ -15,6 +16,14 @@ describe('probeCatalogMissMessage', () => {
 
   it('ignores unrelated errors', () => {
     expect(probeCatalogMissMessage('Invalid filter parameter')).toBe(false);
+  });
+
+  it('detects sandbox unsupported parameter wording', () => {
+    expect(
+      probeSandboxRequestMissMessage(
+        'Unsupported parameter(s) passed to the Sandbox API',
+      ),
+    ).toBe(true);
   });
 });
 

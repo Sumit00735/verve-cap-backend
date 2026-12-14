@@ -4,6 +4,16 @@ export function shouldRequestComprehensiveUpdate(
   return lastDetailsUpdated == null || lastDetailsUpdated.trim() === '';
 }
 
+export function shouldQueueProbeComprehensiveUpdate(
+  lastDetailsUpdated: string | null | undefined,
+  options: { sandbox: boolean },
+): boolean {
+  if (options.sandbox) {
+    return false;
+  }
+  return shouldRequestComprehensiveUpdate(lastDetailsUpdated);
+}
+
 export function parseProbeDate(value: unknown): Date | null {
   if (typeof value !== 'string' || !value.trim()) {
     return null;
