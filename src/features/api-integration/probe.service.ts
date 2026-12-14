@@ -601,12 +601,16 @@ export class ProbeService {
         entityType,
         id,
       );
-      if (
-        baseStored &&
+      const baseFresh =
+        baseStored && this.isStoredFresh(baseStored, ProbeEndpointKey.BASE);
+      const comprehensiveFresh =
         comprehensiveStored &&
-        this.isStoredFresh(baseStored, ProbeEndpointKey.BASE) &&
-        this.isStoredFresh(comprehensiveStored, ProbeEndpointKey.COMPREHENSIVE)
-      ) {
+        this.isStoredFresh(comprehensiveStored, ProbeEndpointKey.COMPREHENSIVE);
+      const serveComprehensiveFromDb =
+        comprehensiveStored &&
+        (comprehensiveFresh ||
+          (this.config.probeSandbox && !forcePayload));
+      if (baseFresh && serveComprehensiveFromDb) {
         await this.cache.setJson(
           ProbeEndpointKey.BASE,
           entityType,
@@ -618,6 +622,19 @@ export class ProbeService {
           entityType,
           id,
           asRecord(comprehensiveStored.payload) ?? {},
+        );
+        return {
+          pending: false as const,
+          requestId: null,
+          reason: 'cached' as const,
+        };
+      }
+      if (this.config.probeSandbox && baseFresh && !comprehensiveStored) {
+        await this.cache.setJson(
+          ProbeEndpointKey.BASE,
+          entityType,
+          id,
+          asRecord(baseStored.payload) ?? {},
         );
         return {
           pending: false as const,
