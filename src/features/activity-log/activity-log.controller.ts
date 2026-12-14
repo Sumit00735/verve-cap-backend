@@ -11,6 +11,21 @@ const listSchema = z
     limit: z.coerce.number().int().min(1).max(100).default(20),
     cursor: z.string().uuid().optional(),
     action: z.string().min(1).max(80).optional(),
+    q: z.string().trim().min(1).max(200).optional(),
+    category: z
+      .enum([
+        'all',
+        'security',
+        'users',
+        'companies',
+        'matters',
+        'documents',
+        'checklists',
+        'integrations',
+        'deal_room',
+      ])
+      .optional(),
+    severity: z.enum(['critical', 'warning', 'info']).optional(),
   })
   .strict();
 
@@ -32,6 +47,8 @@ export class ActivityLogController {
       items: result.items.map((row) => ({
         id: row.id,
         action: row.action,
+        category: row.category,
+        severity: row.severity,
         targetType: row.targetType,
         targetId: row.targetId,
         detail: row.detail,

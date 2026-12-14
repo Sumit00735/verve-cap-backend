@@ -19,6 +19,7 @@ import { ActivityLogService } from '../activity-log/activity-log.service';
 import type { ProbePort } from '../../integrations/probe/probe.port';
 import { PROBE_PORT } from '../../integrations/probe/probe.port';
 import type { ProbeEntityKind, ProbePdfResult } from '../../integrations/probe/probe.types';
+import { isProbeTrackableIdentifier } from '../../integrations/probe/probe-identifier';
 import { asRecord, pickString } from '../../integrations/probe/probe-payload';
 import { ProbeCacheService } from './probe-cache.service';
 import {
@@ -130,6 +131,14 @@ export class ProbeService {
       status: connection.status,
       lastSyncAt: connection.lastSyncAt?.toISOString() ?? null,
       lastError: connection.lastError,
+      environment: this.config.probeConfigured
+        ? {
+            baseUrl: this.config.env.PROBE_BASE_URL,
+            pathPrefix: this.config.env.PROBE_PATH_PREFIX,
+            reportsPrefix: this.config.env.PROBE_REPORTS_PREFIX,
+            apiVersion: this.config.env.PROBE_API_VERSION,
+          }
+        : null,
       recordCount,
       lastRun: lastRun
         ? {
@@ -360,18 +369,35 @@ export class ProbeService {
       },
     });
     let count = 0;
+    let skipped = 0;
     try {
       const tracked = await this.listTrackedEntities();
       for (const item of tracked) {
-        await this.syncEntity(item.kind, item.id, { forceStatus: true });
-        count += 1;
+        try {
+          await this.syncEntity(item.kind, item.id, { forceStatus: true });
+          count += 1;
+        } catch (error) {
+          if (
+            error instanceof AppException &&
+            error.code === 'probe_entity_unavailable'
+          ) {
+            skipped += 1;
+            continue;
+          }
+          throw error;
+        }
       }
+      const summary =
+        skipped > 0
+          ? `${skipped} identifier(s) skipped (not in Probe catalog for this environment).`
+          : null;
       await this.prisma.syncRun.update({
         where: { id: run.id },
         data: {
           status: SyncRunStatus.SUCCEEDED,
           finishedAt: new Date(),
           recordsCount: count,
+          error: summary,
         },
       });
       await this.prisma.apiConnection.update({
@@ -379,7 +405,7 @@ export class ProbeService {
         data: {
           status: ApiConnectionStatus.CONNECTED,
           lastSyncAt: new Date(),
-          lastError: null,
+          lastError: summary,
         },
       });
       return count;
@@ -690,6 +716,9 @@ export class ProbeService {
       if (!kind) {
         continue;
       }
+      if (!isProbeTrackableIdentifier(kind, row.externalId)) {
+        continue;
+      }
       const key = `${kind}:${row.externalId}`;
       if (seen.has(key)) {
         continue;
@@ -699,6 +728,9 @@ export class ProbeService {
     }
     for (const company of companies) {
       if (!company.cin) {
+        continue;
+      }
+      if (!isProbeTrackableIdentifier('COMPANY', company.cin)) {
         continue;
       }
       const key = `COMPANY:${company.cin}`;

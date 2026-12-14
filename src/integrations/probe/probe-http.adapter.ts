@@ -280,23 +280,69 @@ export class ProbeHttpAdapter implements ProbePort {
       headers,
     });
     if (!response.ok) {
+      const upstream = await readProbeErrorDetail(response);
       if (response.status === 403 || response.status === 401) {
         throw new AppException(
           'probe_forbidden',
-          `Probe rejected the request (${response.status}). Verify PROBE_API_KEY, use sandbox key with probe_pro_sandbox (production key with probe_pro), and confirm the key is active in the Probe42 portal.`,
+          upstream ??
+            `Probe rejected the request (${response.status}). Verify PROBE_API_KEY matches PROBE_PATH_PREFIX (production: probe_pro + production key; sandbox: probe_pro_sandbox + sandbox key).`,
           503,
         );
       }
-      const code =
-        response.status === 404
-          ? 'probe_entity_unavailable'
-          : 'probe_upstream_error';
-      const message =
-        response.status === 404
-          ? 'This identifier is not available in the Probe sandbox or catalog'
-          : `Probe request failed (${response.status})`;
-      throw new AppException(code, message, response.status === 404 ? 404 : 502);
+      if (response.status === 404) {
+        throw new AppException(
+          'probe_entity_unavailable',
+          upstream ??
+            'This identifier is not in the Probe catalog for your API environment.',
+          404,
+        );
+      }
+      if (response.status === 400) {
+        throw new AppException(
+          'probe_bad_request',
+          upstream ??
+            `Probe rejected the request (400). Check PROBE_PATH_PREFIX, x-api-version (${this.config.env.PROBE_API_VERSION}), and filter parameters.`,
+          502,
+        );
+      }
+      throw new AppException(
+        'probe_upstream_error',
+        upstream ?? `Probe request failed (${response.status})`,
+        502,
+      );
     }
     return response;
+  }
+}
+
+async function readProbeErrorDetail(response: Response): Promise<string | null> {
+  const text = await response.text();
+  if (!text.trim()) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    const record =
+      parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : null;
+    if (!record) {
+      return text.slice(0, 240);
+    }
+    const nested = record.error;
+    const nestedRecord =
+      nested && typeof nested === 'object' && !Array.isArray(nested)
+        ? (nested as Record<string, unknown>)
+        : null;
+    const fromNested = nestedRecord
+      ? pickString(nestedRecord, ['message', 'Message', 'detail'])
+      : null;
+    return (
+      pickString(record, ['message', 'Message', 'error', 'detail', 'description']) ??
+      fromNested ??
+      text.slice(0, 240)
+    );
+  } catch {
+    return text.slice(0, 240);
   }
 }
