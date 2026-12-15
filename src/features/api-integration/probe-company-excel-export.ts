@@ -198,7 +198,7 @@ function exportFileStem(payload: Record<string, unknown>, identifier: string): s
     pickString(company, ['legal_name', 'legalName']) ?? identifier;
   const safe = legalName.replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_');
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  return `Probe42_${safe || identifier}_${stamp}`;
+  return `CompanyProfile_${safe || identifier}_${stamp}`;
 }
 
 export async function buildCompanyProbeExcelBuffer(
