@@ -81,6 +81,9 @@ paths:
           description: Cursor page with items, nextCursor, and total
     post:
       summary: Create company record
+  /api/v1/companies/by-cin/{cin}:
+    get:
+      summary: Get company by CIN
   /api/v1/companies/{id}:
     get:
       summary: Get company

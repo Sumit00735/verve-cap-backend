@@ -53,6 +53,17 @@ export class CompaniesService {
     return this.toResponse(company);
   }
 
+  async getByCin(cin: string) {
+    const normalized = normalizeIdentifier(cin);
+    const company = await this.prisma.company.findUnique({
+      where: { cin: normalized },
+    });
+    if (!company) {
+      throw new AppException('not_found', 'Not found', 404);
+    }
+    return this.toResponse(company);
+  }
+
   async create(actor: SessionUser, input: CreateCompanyInput) {
     const cin = input.cin?.trim() ? normalizeIdentifier(input.cin) : undefined;
     const isin = input.isin?.trim()

@@ -45,6 +45,11 @@ export class CompaniesController {
     });
   }
 
+  @Get('by-cin/:cin')
+  async getByCin(@Param('cin') cin: string) {
+    return this.companies.getByCin(decodeURIComponent(cin));
+  }
+
   @Get(':id')
   async get(@Param('id') id: string) {
     return this.companies.getById(id);

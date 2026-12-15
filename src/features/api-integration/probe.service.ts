@@ -5,8 +5,6 @@ import {
   ProbeEndpointKey,
   ProbeEntityType,
   ProbeUpdateJobStatus,
-  SyncRunStatus,
-  SyncRunType,
 } from '@prisma/client';
 import type { SessionUser } from '../../core/auth/auth.types';
 import { AppConfigService } from '../../core/config/config.service';
@@ -23,7 +21,6 @@ import {
   isProbeEnvironmentEntityMiss,
   probeCatalogMissMessage,
 } from '../../integrations/probe/probe-catalog-miss';
-import { isProbeTrackableIdentifier } from '../../integrations/probe/probe-identifier';
 import { asRecord, pickString } from '../../integrations/probe/probe-payload';
 import { buildCompanyProbeExcelBuffer } from './probe-company-excel-export';
 import { isProbeRecordFresh } from './probe-cache-policy';
@@ -440,85 +437,6 @@ export class ProbeService {
     return storageKey;
   }
 
-  async runDailyStatus(): Promise<number> {
-    if (!this.config.probeConfigured) {
-      return 0;
-    }
-    const locked = await this.redis.setIfNotExists(
-      'probe:lock:daily',
-      '1',
-      3600,
-    );
-    if (!locked) {
-      return 0;
-    }
-    const connection = await this.ensureConnection();
-    const run = await this.prisma.syncRun.create({
-      data: {
-        connectionId: connection.id,
-        type: SyncRunType.DAILY_STATUS,
-      },
-    });
-    let count = 0;
-    let skipped = 0;
-    try {
-      const tracked = await this.listTrackedEntities();
-      for (const item of tracked) {
-        try {
-          await this.syncEntity(item.kind, item.id, {
-            forceStatus: !this.config.probeSandbox,
-            forcePayload: false,
-          });
-          count += 1;
-        } catch (error) {
-          if (this.isProbeDailySkippable(error)) {
-            skipped += 1;
-            continue;
-          }
-          throw error;
-        }
-      }
-      const summary =
-        skipped > 0
-          ? `${skipped} identifier(s) skipped (not in Probe catalog for this environment).`
-          : null;
-      await this.prisma.syncRun.update({
-        where: { id: run.id },
-        data: {
-          status: SyncRunStatus.SUCCEEDED,
-          finishedAt: new Date(),
-          recordsCount: count,
-          error: summary,
-        },
-      });
-      await this.prisma.apiConnection.update({
-        where: { id: connection.id },
-        data: {
-          status: ApiConnectionStatus.CONNECTED,
-          lastSyncAt: new Date(),
-          lastError: skipped > 0 ? summary : null,
-        },
-      });
-      return count;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'daily_sync_failed';
-      await this.prisma.syncRun.update({
-        where: { id: run.id },
-        data: {
-          status: SyncRunStatus.FAILED,
-          finishedAt: new Date(),
-          error: message,
-          recordsCount: count,
-        },
-      });
-      await this.prisma.apiConnection.update({
-        where: { id: connection.id },
-        data: { status: ApiConnectionStatus.ERROR, lastError: message },
-      });
-      throw error;
-    }
-  }
-
   async pollUpdateJobs(): Promise<number> {
     if (!this.config.probeConfigured) {
       return 0;
@@ -885,68 +803,6 @@ export class ProbeService {
         cin: identifier,
       },
     });
-  }
-
-  private async listTrackedEntities(): Promise<
-    { kind: ProbeEntityKind; id: string }[]
-  > {
-    const records = await this.prisma.externalRecord.findMany({
-      where: {
-        entityType: {
-          in: [ProbeEntityType.COMPANY, ProbeEntityType.LLP, ProbeEntityType.PNP],
-        },
-        endpointKey: { not: ProbeEndpointKey.SEARCH },
-      },
-      distinct: ['entityType', 'externalId'],
-      select: { entityType: true, externalId: true },
-    });
-    const companies = await this.prisma.company.findMany({
-      where: { cin: { not: null } },
-      select: { cin: true },
-    });
-    const seen = new Set<string>();
-    const out: { kind: ProbeEntityKind; id: string }[] = [];
-    for (const row of records) {
-      const kind = this.toKind(row.entityType);
-      if (!kind) {
-        continue;
-      }
-      if (!isProbeTrackableIdentifier(kind, row.externalId)) {
-        continue;
-      }
-      const key = `${kind}:${row.externalId}`;
-      if (seen.has(key)) {
-        continue;
-      }
-      seen.add(key);
-      out.push({ kind, id: row.externalId });
-    }
-    for (const company of companies) {
-      if (!company.cin) {
-        continue;
-      }
-      if (!isProbeTrackableIdentifier('COMPANY', company.cin)) {
-        continue;
-      }
-      const key = `COMPANY:${company.cin}`;
-      if (seen.has(key)) {
-        continue;
-      }
-      seen.add(key);
-      out.push({ kind: 'COMPANY', id: company.cin });
-    }
-    return out;
-  }
-
-  private isProbeDailySkippable(error: unknown): boolean {
-    if (isProbeEnvironmentEntityMiss(error)) {
-      return true;
-    }
-    if (error instanceof AppException && error.code === 'probe_bad_request') {
-      return this.config.probeSandbox;
-    }
-    const message = error instanceof Error ? error.message : '';
-    return probeCatalogMissMessage(message);
   }
 
   private async ensureConnection() {
