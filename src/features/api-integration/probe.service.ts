@@ -27,7 +27,6 @@ import { isProbeTrackableIdentifier } from '../../integrations/probe/probe-ident
 import { asRecord, pickString } from '../../integrations/probe/probe-payload';
 import { buildCompanyProbeExcelBuffer } from './probe-company-excel-export';
 import { isProbeRecordFresh } from './probe-cache-policy';
-import { ProbeCacheService } from './probe-cache.service';
 import {
   buildCompanySections,
   buildDirectorSections,
@@ -77,7 +76,6 @@ const DOCUMENT_CATALOG: Record<
 export class ProbeService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly cache: ProbeCacheService,
     private readonly redis: RedisService,
     private readonly storage: S3ObjectStorageService,
     private readonly activity: ActivityLogService,
@@ -324,7 +322,7 @@ export class ProbeService {
 
   async refresh(actor: SessionUser, kind: ProbeEntityKind, identifier: string) {
     const id = normalizeIdentifier(identifier);
-    await this.invalidateEntityCaches(kind, id);
+    await this.invalidateStoredPayloads(kind, id);
     const workflow = await this.syncEntity(kind, id, {
       forceStatus: true,
       forcePayload: true,
@@ -557,7 +555,7 @@ export class ProbeService {
         data: { lastPolledAt: new Date(), status: result.status },
       });
       if (result.status === 'FULFILLED') {
-        await this.invalidateEntityCaches(kind, job.externalId);
+        await this.invalidateStoredPayloads(kind, job.externalId);
         await this.fetchComprehensive(kind, job.externalId, { forceRefresh: true });
         await this.fetchBase(kind, job.externalId, { forceRefresh: true });
         fulfilled += 1;
@@ -661,18 +659,6 @@ export class ProbeService {
         (comprehensiveFresh ||
           (this.config.probeSandbox && !forcePayload));
       if (baseFresh && serveComprehensiveFromDb) {
-        await this.cache.setJson(
-          ProbeEndpointKey.BASE,
-          entityType,
-          id,
-          asRecord(baseStored.payload) ?? {},
-        );
-        await this.cache.setJson(
-          ProbeEndpointKey.COMPREHENSIVE,
-          entityType,
-          id,
-          asRecord(comprehensiveStored.payload) ?? {},
-        );
         return {
           pending: false as const,
           requestId: null,
@@ -680,12 +666,6 @@ export class ProbeService {
         };
       }
       if (this.config.probeSandbox && baseFresh && !comprehensiveStored) {
-        await this.cache.setJson(
-          ProbeEndpointKey.BASE,
-          entityType,
-          id,
-          asRecord(baseStored.payload) ?? {},
-        );
         return {
           pending: false as const,
           requestId: null,
@@ -759,19 +739,24 @@ export class ProbeService {
     return isProbeRecordFresh(stored.fetchedAt, endpoint, this.probeTtlHours());
   }
 
-  private async invalidateEntityCaches(
+  private async invalidateStoredPayloads(
     kind: ProbeEntityKind,
     id: string,
   ): Promise<void> {
     const entityType = this.toPrismaType(kind);
-    const endpoints = [
-      ProbeEndpointKey.DATASTATUS,
-      ProbeEndpointKey.BASE,
-      ProbeEndpointKey.COMPREHENSIVE,
-    ];
-    await Promise.all(
-      endpoints.map((endpoint) => this.cache.invalidate(endpoint, entityType, id)),
-    );
+    await this.prisma.externalRecord.deleteMany({
+      where: {
+        entityType,
+        externalId: id,
+        endpointKey: {
+          in: [
+            ProbeEndpointKey.DATASTATUS,
+            ProbeEndpointKey.BASE,
+            ProbeEndpointKey.COMPREHENSIVE,
+          ],
+        },
+      },
+    });
   }
 
   private async readThrough(
@@ -783,19 +768,9 @@ export class ProbeService {
   ): Promise<Record<string, unknown>> {
     const forceRefresh = options.forceRefresh ?? false;
     if (!forceRefresh) {
-      const cached = await this.cache.getJson<Record<string, unknown>>(
-        endpoint,
-        entityType,
-        id,
-      );
-      if (cached) {
-        return cached;
-      }
       const stored = await this.readStored(endpoint, entityType, id);
       if (stored && this.isStoredFresh(stored, endpoint)) {
-        const payload = asRecord(stored.payload) ?? {};
-        await this.cache.setJson(endpoint, entityType, id, payload);
-        return payload;
+        return asRecord(stored.payload) ?? {};
       }
     }
     const raw = await loader();
@@ -817,7 +792,6 @@ export class ProbeService {
               extractLastUpdated(payload) ?? extractLastDetailsUpdated(payload),
             ),
     });
-    await this.cache.setJson(endpoint, entityType, id, payload);
     if (endpoint === ProbeEndpointKey.SEARCH) {
       return payload;
     }
