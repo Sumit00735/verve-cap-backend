@@ -16,7 +16,6 @@ import { CurrentUser } from '../../core/auth/current-user.decorator';
 import { AppException } from '../../core/errors/app.exception';
 import { Feature } from '../../core/features/feature.decorator';
 import { CompaniesService } from './companies.service';
-import { createCompanySchema } from './dto/create-company.dto';
 import { updateCompanySchema } from './dto/update-company.dto';
 
 const listSchema = z
@@ -52,18 +51,12 @@ export class CompaniesController {
   }
 
   @Post()
-  async create(
-    @CurrentUser() actor: SessionUser | undefined,
-    @Body() body: unknown,
-  ) {
-    if (!actor) {
-      throw new AppException('unauthorized', 'Sign in required', 401);
-    }
-    const parsed = createCompanySchema.safeParse(body);
-    if (!parsed.success) {
-      throw new AppException('bad_request', 'Invalid company', 400);
-    }
-    return this.companies.create(actor, parsed.data);
+  create() {
+    throw new AppException(
+      'forbidden',
+      'Add companies from corporate directory search, not manual entry',
+      403,
+    );
   }
 
   @Patch(':id')

@@ -29,4 +29,15 @@ describe('probeDocumentIdsForCatalog', () => {
     expect(financialStatementDocIds(payload)).toEqual(['aoc4-id']);
     expect(probeDocumentIdsForCatalog(payload, 'mgt7')).toEqual(['mgt7-id']);
   });
+
+  it('reads doc ids from nbfc and standalone financial arrays', () => {
+    const payload = {
+      nbfc_financials: [{ financial_year: '2024', doc_id: 'nbfc-aoc4' }],
+      standalone_financials: [{ doc_id: 'standalone-aoc4' }],
+    };
+    expect(probeDocumentIdsForCatalog(payload, 'aoc4')).toEqual([
+      'nbfc-aoc4',
+      'standalone-aoc4',
+    ]);
+  });
 });

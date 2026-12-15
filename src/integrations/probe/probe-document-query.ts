@@ -31,9 +31,14 @@ export function probeReferenceDocumentQuery(
 export function probeReferenceDocumentByIdQuery(
   kind: ProbeEntityKind,
   docId: string,
+  catalogDocType?: string,
 ): Record<string, string> {
-  return {
+  const query: Record<string, string> = {
     ...probeEntityIdentifierQuery(kind),
     'doc-id': docId,
   };
+  if (catalogDocType?.trim()) {
+    query.document_type = probeReferenceDocumentTypeParam(catalogDocType);
+  }
+  return query;
 }

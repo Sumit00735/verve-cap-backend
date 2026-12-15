@@ -22,11 +22,14 @@ describe('probeReferenceDocumentQuery', () => {
 
 describe('probeReferenceDocumentByIdQuery', () => {
   it('uses doc-id per Probe portal v1.3', () => {
-    expect(
-      probeReferenceDocumentByIdQuery('COMPANY', '139/foo.pdf'),
-    ).toEqual({
+    expect(probeReferenceDocumentByIdQuery('COMPANY', '139/foo.pdf')).toEqual({
       identifier_type: 'CIN',
       'doc-id': '139/foo.pdf',
+    });
+    expect(probeReferenceDocumentByIdQuery('COMPANY', '139/foo.pdf', 'aoc4')).toEqual({
+      identifier_type: 'CIN',
+      'doc-id': '139/foo.pdf',
+      document_type: 'AOC_4',
     });
   });
 });

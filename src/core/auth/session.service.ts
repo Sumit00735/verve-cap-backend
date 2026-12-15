@@ -417,6 +417,9 @@ export class SessionService {
   }
 
   assertActive(user: SessionUser): void {
+    if (user.impersonatorId) {
+      return;
+    }
     if (user.status !== UserStatus.ACTIVE) {
       throw new AppException(
         'account_not_active',

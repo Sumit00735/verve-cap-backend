@@ -207,7 +207,61 @@ export function buildDirectorSections(
   );
 }
 
-const PROBE_DOC_ID_KEYS = ['doc_id', 'document_id', 'doc-id', 'docId'] as const;
+const PROBE_DOC_ID_KEYS = [
+  'doc_id',
+  'document_id',
+  'doc-id',
+  'docId',
+  'mca_doc_id',
+  'mca_document_id',
+  'filing_doc_id',
+] as const;
+
+const FINANCIAL_DOC_ID_ROOTS = [
+  'financials',
+  'nbfc_financials',
+  'standalone_financials',
+  'standalone_financial_data',
+  'financials_standalone',
+  'consolidated_financials',
+  'consolidated_financial_data',
+  'financials_consolidated',
+] as const;
+
+const ANNUAL_FILING_DOC_ID_ROOTS = [
+  'shareholdings_summary',
+  'shareholdings',
+  'annual_return',
+  'annual_returns',
+  'contribution_details',
+] as const;
+
+function uniqueDocIds(ids: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of ids) {
+    const trimmed = id.trim();
+    if (!trimmed || seen.has(trimmed)) {
+      continue;
+    }
+    seen.add(trimmed);
+    out.push(trimmed);
+  }
+  return out;
+}
+
+function collectDocIdsFromPayloadRoots(
+  payload: Record<string, unknown>,
+  roots: readonly string[],
+): string[] {
+  const ids: string[] = [];
+  for (const key of roots) {
+    if (payload[key] !== undefined) {
+      ids.push(...collectProbeDocIds(payload[key]));
+    }
+  }
+  return uniqueDocIds(ids);
+}
 
 export function collectProbeDocIds(value: unknown, maxDepth = 10): string[] {
   const seen = new Set<string>();
@@ -244,26 +298,20 @@ export function collectProbeDocIds(value: unknown, maxDepth = 10): string[] {
 }
 
 export function creditDocIds(payload: Record<string, unknown>): string[] {
-  return [
+  return uniqueDocIds([
     ...collectProbeDocIds(payload.credit_ratings),
     ...collectProbeDocIds(payload.credit_rating_rationale),
-  ];
+  ]);
 }
 
 export function financialStatementDocIds(
   payload: Record<string, unknown>,
 ): string[] {
-  return [
-    ...collectProbeDocIds(payload.financials),
-    ...collectProbeDocIds(payload.nbfc_financials),
-  ];
+  return collectDocIdsFromPayloadRoots(payload, FINANCIAL_DOC_ID_ROOTS);
 }
 
 export function annualFilingDocIds(payload: Record<string, unknown>): string[] {
-  return [
-    ...collectProbeDocIds(payload.shareholdings_summary),
-    ...collectProbeDocIds(payload.contribution_details),
-  ];
+  return collectDocIdsFromPayloadRoots(payload, ANNUAL_FILING_DOC_ID_ROOTS);
 }
 
 export function probeDocumentIdsForCatalog(

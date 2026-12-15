@@ -133,9 +133,10 @@ export class ProbeHttpAdapter implements ProbePort {
         400,
       );
     }
-    const path = this.reportsPath(kind, identifier, 'get-reference-document');
-    return this.requestDocumentOrJson(
-      path,
+    return this.requestReferenceDocument(
+      kind,
+      identifier,
+      ['reference-document', 'get-reference-document'],
       probeReferenceDocumentQuery(kind, docType),
     );
   }
@@ -143,12 +144,15 @@ export class ProbeHttpAdapter implements ProbePort {
   async getReferenceDocumentById(
     kind: ProbeEntityKind,
     identifier: string,
-    _docType: string,
+    docType: string,
     docId: string,
   ): Promise<ProbePdfResult> {
-    const result = await this.requestDocumentOrJson(
-      this.reportsPath(kind, identifier, 'get-reference-document-by-id'),
-      probeReferenceDocumentByIdQuery(kind, docId),
+    const query = probeReferenceDocumentByIdQuery(kind, docId, docType);
+    const result = await this.requestReferenceDocument(
+      kind,
+      identifier,
+      ['reference-document-by-id', 'get-reference-document-by-id'],
+      query,
     );
     if (Buffer.isBuffer((result as ProbePdfResult).bytes)) {
       return result as ProbePdfResult;
@@ -249,6 +253,40 @@ export class ProbeHttpAdapter implements ProbePort {
     );
   }
 
+  private async requestReferenceDocument(
+    kind: ProbeEntityKind,
+    identifier: string,
+    suffixes: string[],
+    query: Record<string, string>,
+  ): Promise<ProbePdfResult | Record<string, unknown>> {
+    let lastError: unknown;
+    for (const suffix of suffixes) {
+      try {
+        return await this.requestDocumentOrJson(
+          this.reportsPath(kind, identifier, suffix),
+          query,
+        );
+      } catch (error) {
+        lastError = error;
+        if (
+          error instanceof AppException &&
+          (error.statusCode === 404 || error.code === 'probe_entity_unavailable')
+        ) {
+          continue;
+        }
+        throw error;
+      }
+    }
+    if (lastError instanceof Error) {
+      throw lastError;
+    }
+    throw new AppException(
+      'probe_document_failed',
+      'Document is not available from the corporate data provider',
+      404,
+    );
+  }
+
   private reportsPath(
     kind: ProbeEntityKind,
     identifier: string,
@@ -346,7 +384,7 @@ export class ProbeHttpAdapter implements ProbePort {
       }
     }
     const headers = new Headers({
-      Accept: 'application/json',
+      Accept: 'application/pdf, application/json;q=0.9, */*;q=0.8',
       [this.config.env.PROBE_API_KEY_HEADER]: key,
     });
     if (this.config.env.PROBE_API_VERSION) {
